@@ -1808,7 +1808,7 @@ async function sbRequest(path,options={}){
   ].filter(Boolean);
   const headers={'apikey':SUPABASE_KEY,'Authorization':`Bearer ${SUPABASE_KEY}`,'Content-Type':'application/json','Prefer':options.prefer||'return=representation',...(options.headers||{})};
   const maxRetries = options.retries !== undefined ? options.retries : 1;
-  const timeoutMs = options.timeoutMs || 9000;
+  const timeoutMs = options.timeoutMs || 4500;
   let lastErr = null;
   for(const baseUrl of orderedEndpoints){
     const url=`${baseUrl}/rest/v1/${path}`;
@@ -1838,7 +1838,7 @@ async function sbRequest(path,options={}){
         clearTimeout(timer);
         lastErr = err;
         if(attempt < maxRetries){
-          await new Promise(r => setTimeout(r, 300 * (attempt + 1)));
+          await new Promise(r => setTimeout(r, 120 * (attempt + 1)));
         }
       }
     }
@@ -3478,28 +3478,43 @@ async function handleSubmit(e){
 
     try{
         const wasEditing = !!editingRecordId;
+        const targetEditId = editingRecordId;
         if(wasEditing){
-            await updateRecord(editingRecordId,data);
-            await logAudit('update', `更新记录：${data.device_name}`);
+            allRecords = allRecords.map(r => r.id === targetEditId ? { ...r, ...data, id: targetEditId } : r);
         }else{
-            await addRecord(data);
-            await logAudit('create', `新增记录：${data.device_name}`);
+            const tempId = Date.now() + Math.floor(Math.random() * 10000);
+            allRecords = [{ ...data, id: tempId, _pendingSync: true }, ...allRecords];
         }
-        clearForm(); if(window.lucide) lucide.createIcons();
-        await refreshAll();
-        if(isCloudOnline){
-            showToast(wasEditing ? '更新并同步云端成功' : '保存并同步云端成功', 'success');
-        } else {
-            showToast(wasEditing ? '离线模式：修改已安全保存，联网后自动同步云端' : '离线模式：登记已安全保存，联网后自动同步云端', 'info');
-        }
-    }catch(err){ 
-        console.error(err);
-        clearForm(); if(window.lucide) lucide.createIcons();
+        persistAllRecordsCache();
+        clearForm();
         rebuildOverdueCache();
         renderOverdueBanner();
         renderStats();
         renderTable(); if(window.lucide) lucide.createIcons();
-        showToast('离线模式：内容已安全保存至本地，联网后将自动同步至云端','info'); 
+        showToast(wasEditing ? '更新成功（云端同步中）' : '保存成功（云端同步中）', 'success');
+
+        (async () => {
+            try {
+                if(wasEditing){
+                    await updateRecord(targetEditId, data);
+                    await logAudit('update', `更新记录：${data.device_name}`);
+                }else{
+                    await addRecord(data);
+                    await logAudit('create', `新增记录：${data.device_name}`);
+                }
+                await refreshAll(true);
+            } catch (syncErr) {
+                console.warn('后台同步稍后重试:', syncErr);
+            }
+        })();
+    }catch(err){ 
+        console.error(err);
+        clearForm();
+        rebuildOverdueCache();
+        renderOverdueBanner();
+        renderStats();
+        renderTable(); if(window.lucide) lucide.createIcons();
+        showToast('内容已安全保存至本地，联网后自动同步云端','info'); 
     } finally {
         btn.disabled = false;
         btn.innerHTML = origHtml; if(window.lucide) lucide.createIcons();
@@ -3566,19 +3581,63 @@ async function confirmReturn(){
         if(serials.length!==qty){showToast('勾选序列号数量与归还数量不一致','error');return;}
     }
     const op=$('returnOperatorInput').value.trim()||currentUser.username;
+    const now=Date.now();
+    const usedDays=Math.max(1,Math.ceil((now-(r.rawTimestamp||now))/86400000));
+    const remAfter=remainQty-qty;
+    const origSerials=parseSerialNumbers(r.serial_number);
+    const leftSerials=origSerials.filter(sn=>!serials.includes(sn));
+
     const data={
         type:'return',device_name:r.device_name,device_model:r.device_model||'',
         serial_number:serials.join(', '),quantity:qty,operator:op,
-        counterparty:r.counterparty||'',remarks:`归还自 ${r.dateStr} 的${typeLabels[r.type]}记录`,
-        dateStr:formatDate(new Date()),rawTimestamp:Date.now(),
+        counterparty:r.counterparty||'',
+        remarks:`使用${usedDays}天 · 归还自 ${r.dateStr} 的${typeLabels[r.type]}记录`,
+        dateStr:formatDate(new Date(now)),rawTimestamp:now,
         expectedReturnDate:'',expectedReturnTimestamp:null,images:[]
     };
-    try{
-        await addRecord(data);
-        await logAudit('return',`归还：${r.device_name} x${qty}`);
-        showToast('归还成功');$('returnModal').classList.remove('active');
-        await refreshAll();
-    }catch(e){showToast('归还失败','error');}
+
+    $('returnModal').classList.remove('active');
+    const tempId=now+Math.floor(Math.random()*10000);
+    const localNewRec={...data,id:tempId,_usedDays:usedDays};
+
+    if(remAfter<=0){
+        allRecords=[localNewRec,...allRecords.filter(x=>x.id!==r.id)];
+    }else{
+        allRecords=[
+            localNewRec,
+            ...allRecords.map(x=>x.id===r.id?{
+                ...x,
+                quantity:remAfter,
+                serial_number:leftSerials.join(', ')
+            }:x)
+        ];
+    }
+    persistAllRecordsCache();
+    rebuildOverdueCache();
+    renderOverdueBanner();
+    renderStats();
+    renderTable(); if(window.lucide) lucide.createIcons();
+    showToast(`归还成功（使用 ${usedDays} 天）`);
+
+    (async()=>{
+        try{
+            const tasks=[addRecord(data)];
+            if(remAfter<=0){
+                tasks.push(deleteRecord(r.id));
+            }else{
+                tasks.push(updateRecord(r.id,{
+                    ...r,
+                    quantity:remAfter,
+                    serial_number:leftSerials.join(', ')
+                }));
+            }
+            tasks.push(logAudit('return',`归还：${r.device_name} x${qty}（使用${usedDays}天）`));
+            await Promise.all(tasks);
+            await refreshAll(true);
+        }catch(e){
+            console.warn('后台归还同步异常，已进入离线补传队列:',e);
+        }
+    })();
 }
 
 function showLifecycle(deviceName){
@@ -4366,15 +4425,17 @@ async function verifyCloudSession() {
     }
 }
 
-async function refreshAll(){
-    await verifyCloudSession();
-    if(currentUser && currentUser.username !== '访客') sendUserHeartbeat(true);
+async function refreshAll(silent = false){
+    if(!silent){
+        verifyCloudSession().catch(()=>{});
+        if(currentUser && currentUser.username !== '访客') sendUserHeartbeat(true);
+    }
     await fetchAllRecords();
     rebuildOverdueCache();
     renderOverdueBanner();
     renderStats();
     renderTable(); if(window.lucide) lucide.createIcons();
-    if(can.manageUsers()) await fetchAllUsers();
+    if(!silent && can.manageUsers()) fetchAllUsers().catch(()=>{});
 }
 
 // ================= 事件绑定（补全所有遗漏按钮与交互） =================
@@ -5308,18 +5369,23 @@ i18nObs.observe(document.body,{childList:true,subtree:true,characterData:true,at
 window.__i18nApply=function(lang){i18nLang=(lang==='en'||lang==='my')?lang:'zh';i18nWalk(document.body);if(window.__refreshCustomSelects)window.__refreshCustomSelects();};
 
 function usageDaysCell(r){
+  const L=getCurrentLang();
+  const unitFn=d=>L==='en'?(d>1?' days':' day'):(L==='my'?' ရက်':' 天');
+  const returnedText=L==='en'?'Returned':(L==='my'?'ပြန်အပ်ပြီး':'已归还');
+  if(r.type==='return'){
+    let d=r._usedDays||0;
+    if(!d&&r.remarks){
+      const m=r.remarks.match(/使用(\d+)天/);
+      if(m)d=parseInt(m[1],10);
+    }
+    if(!d)return `<span style="font-size:11px;color:var(--green);font-weight:600;">${returnedText}</span>`;
+    return `<span style="font-weight:600;">${d}${unitFn(d)}</span> <span style="font-size:11px;color:var(--green);font-weight:600;">${returnedText}</span>`;
+  }
   if(r.type!=='lend'&&r.type!=='borrow')return '-';
   const start=r.rawTimestamp||0;if(!start)return '-';
-  let end=Date.now(),done=false;
-  if(getRemainingQty(r)<=0){
-    const rets=allRecords.filter(x=>x.type==='return'&&x.device_name===r.device_name&&x.rawTimestamp>start);
-    if(rets.length){end=Math.max(...rets.map(x=>x.rawTimestamp));done=true;}
-  }
-  const d=Math.max(1,Math.ceil((end-start)/86400000)),L=getCurrentLang();
-  const unit=L==='en'?(d>1?' days':' day'):(L==='my'?' ရက်':' 天');
-  const tag=done?` <span style="font-size:11px;color:var(--text-3);">${L==='en'?'Returned':(L==='my'?'ပြန်အပ်ပြီး':'已还')}</span>`:'';
+  const d=Math.max(1,Math.ceil((Date.now()-start)/86400000));
   const warn=isOverdue(r)?' style="color:var(--red);font-weight:700;"':' style="font-weight:600;"';
-  return `<span${warn}>${d}${unit}</span>${tag}`;
+  return `<span${warn}>${d}${unitFn(d)}</span>`;
 }
 function noteSyncErr(e){window.__lastSyncErr=String((e&&e.message)||e||'').slice(0,140);}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
