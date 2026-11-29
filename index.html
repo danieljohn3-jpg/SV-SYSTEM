@@ -48,8 +48,8 @@
 <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<link rel="dns-prefetch" href="https://clszyancqqsoswtoszca.supabase.co">
-<link rel="preconnect" href="https://clszyancqqsoswtoszca.supabase.co" crossorigin>
+<link rel="dns-prefetch" href="https://seventeen-api.soft-sound-ec62.workers.dev">
+<link rel="preconnect" href="https://seventeen-api.soft-sound-ec62.workers.dev" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap"></noscript>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Audiowide&family=Rajdhani:wght@600;700&family=Montserrat:wght@700;900&family=Playfair+Display:wght@700;900&family=Cinzel:wght@700;900&family=Poppins:wght@600;800&family=Noto+Sans+SC:wght@500;700;900&family=Noto+Serif+SC:wght@600;900&family=Ma+Shan+Zheng&family=ZCOOL+XiaoWei&display=swap" onload="this.onload=null;this.rel='stylesheet'">
@@ -1153,9 +1153,9 @@ body.dark-mode .form-grid input,body.dark-mode .form-grid select,body.dark-mode 
 <span id="cloudSyncText">云端实时同步已连接</span>
 </div>
 <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 16px;background:var(--bg-1);border:1px solid var(--border);border-radius:16px;margin-bottom:20px;">
-<span style="font-weight:600;font-size:13px;color:var(--text-1);">免VPN加速节点：</span>
-<input type="text" id="customCloudEndpointInput" placeholder="默认直连云端，或填入加速中转地址（如 https://api.你的域名.com）" style="flex:1;min-width:220px;padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg-2);color:var(--text-0);font-size:13px;" />
-<button type="button" class="btn-primary" id="saveCloudEndpointBtn" style="padding:8px 16px;width:auto;font-size:13px;">保存并测试连接</button>
+<span style="font-weight:600;font-size:13px;color:var(--text-1);">自定义云端地址：</span>
+<input type="text" id="customCloudEndpointInput" value="https://seventeen-api.soft-sound-ec62.workers.dev" placeholder="填入云端连接地址（如 https://seventeen-api.soft-sound-ec62.workers.dev）" style="flex:1;min-width:220px;padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg-2);color:var(--text-0);font-size:13px;" />
+<button type="button" class="btn-primary" id="saveCloudEndpointBtn" style="padding:8px 16px;width:auto;font-size:13px;">连接并保存</button>
 <button type="button" class="btn-secondary" id="resetCloudEndpointBtn" style="padding:8px 14px;width:auto;font-size:13px;">恢复默认</button>
 </div>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;">
@@ -1542,7 +1542,7 @@ body.dark-mode .form-grid input,body.dark-mode .form-grid select,body.dark-mode 
 (function(){
 'use strict';
 // ================= 配置区 =================
-const DEFAULT_SUPABASE_URL='https://clszyancqqsoswtoszca.supabase.co';
+const DEFAULT_SUPABASE_URL='https://seventeen-api.soft-sound-ec62.workers.dev';
 const CLOUD_ENDPOINT_STORAGE_KEY='seventeen_cloud_endpoint_v1';
 (function initCloudEndpointFromUrl(){
   try{
@@ -4464,30 +4464,35 @@ $('syncNowBtn').addEventListener('click',async()=>{
     else showToast('云端暂未连通，当前使用本地缓存','warn');
 });
 if($('customCloudEndpointInput')){
-    $('customCloudEndpointInput').value = localStorage.getItem(CLOUD_ENDPOINT_STORAGE_KEY) || '';
+    $('customCloudEndpointInput').value = localStorage.getItem(CLOUD_ENDPOINT_STORAGE_KEY) || DEFAULT_SUPABASE_URL;
 }
 if($('saveCloudEndpointBtn')){
     $('saveCloudEndpointBtn').addEventListener('click',async()=>{
         const val = ($('customCloudEndpointInput').value || '').trim().replace(/\/+$/,'');
         if(val && !/^https?:\/\//i.test(val)){
-            return showToast('请输入以 https:// 开头的完整中转地址','warn');
+            return showToast('请输入以 https:// 或 http:// 开头的完整云端地址','warn');
         }
-        if(val) localStorage.setItem(CLOUD_ENDPOINT_STORAGE_KEY, val);
-        else localStorage.removeItem(CLOUD_ENDPOINT_STORAGE_KEY);
+        if(val && val !== DEFAULT_SUPABASE_URL) localStorage.setItem(CLOUD_ENDPOINT_STORAGE_KEY, val);
+        else {
+            localStorage.removeItem(CLOUD_ENDPOINT_STORAGE_KEY);
+            if($('customCloudEndpointInput')) $('customCloudEndpointInput').value = DEFAULT_SUPABASE_URL;
+        }
         activeCloudEndpoint = getCloudEndpoints()[0];
-        showToast('正在测试云端节点连接...','info');
+        showToast('正在测试云端地址连接...','info');
         await refreshAll();
-        if(isCloudOnline) showToast('免VPN加速节点连接成功！','success');
-        else showToast('当前节点仍无法连通，请检查网络或代理域名','error');
+        if(isCloudOnline) showToast('云端地址连接成功！','success');
+        else showToast('当前云端地址暂无法连通，请检查地址或网络','error');
     });
 }
 if($('resetCloudEndpointBtn')){
     $('resetCloudEndpointBtn').addEventListener('click',async()=>{
         localStorage.removeItem(CLOUD_ENDPOINT_STORAGE_KEY);
-        if($('customCloudEndpointInput')) $('customCloudEndpointInput').value = '';
+        if($('customCloudEndpointInput')) $('customCloudEndpointInput').value = DEFAULT_SUPABASE_URL;
         activeCloudEndpoint = DEFAULT_SUPABASE_URL;
+        showToast('正在恢复默认云端地址并连接...','info');
         await refreshAll();
-        showToast('已恢复默认云端直连地址','info');
+        if(isCloudOnline) showToast('已恢复默认云端地址并连接成功','success');
+        else showToast('已恢复默认云端地址（当前暂未连通）','warn');
     });
 }
 $('copyLinkBtn').addEventListener('click',()=>{
