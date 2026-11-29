@@ -971,6 +971,13 @@ body.dark-mode .form-grid input,body.dark-mode .form-grid select,body.dark-mode 
 .custom-select-menu,.custom-ac-dropdown,.custom-cal-popover,.action-popover-menu{border-radius:18px;box-shadow:var(--shadow-lg);border:1px solid var(--border)}
 .contact-grid>div{flex:1 1 220px;max-width:100%}
 @media(max-width:600px){.contact-grid{gap:14px!important}.contact-grid>div{flex-basis:100%}}
+
+/* Logo 版式 */
+.logo-text-group{display:inline-flex;flex-direction:column;align-items:stretch;gap:3px}
+.logo-seventeen{font-size:clamp(23px,3.8vw,54px);font-weight:900;line-height:1}
+.logo-sub{font-family:'Plus Jakarta Sans','PingFang SC','Noto Sans SC','Microsoft YaHei',sans-serif;font-style:normal;font-weight:800;font-size:clamp(11px,1.4vw,19px);line-height:1.15;letter-spacing:0;text-transform:none;padding-left:0;margin-top:0;width:0;min-width:100%;white-space:nowrap;text-align:justify;text-align-last:justify;overflow:visible;max-width:none}
+@media(max-width:768px){.logo-seventeen{font-size:clamp(20px,6vw,27px);letter-spacing:1.6px;max-width:none;overflow:visible}.logo-sub{font-size:11px;letter-spacing:0;overflow:visible}}
+@media(max-width:380px){.logo-seventeen{font-size:clamp(18px,5.8vw,22px)}.logo-sub{font-size:10px}}
 </style>
 </head>
 <body>
@@ -1078,6 +1085,7 @@ body.dark-mode .form-grid input,body.dark-mode .form-grid select,body.dark-mode 
 <th class="sortable" data-col="op" data-sort="operator" style="width:85px;"><span class="th-flex">经手人 <i data-lucide="chevrons-up-down" class="sort-lucide"></i></span><span class="col-resizer"></span></th>
 <th data-col="cp" style="width:115px;">对方单位/车间<span class="col-resizer"></span></th>
 <th data-col="exp" style="width:110px;">预计归还<span class="col-resizer"></span></th>
+<th data-col="days" style="width:100px;">使用天数<span class="col-resizer"></span></th>
 <th data-col="rem" style="width:120px;">备注<span class="col-resizer"></span></th>
 <th id="thActionCol" data-col="action" class="col-action-sticky" style="width:110px;text-align:center;">操作<span class="col-resizer"></span></th>
 </tr></thead>
@@ -1815,7 +1823,7 @@ async function sbRequest(path,options={}){
           cache: 'no-store',
           mode: 'cors',
           credentials: 'omit',
-          keepalive: options.method && options.method !== 'GET' ? true : false
+          keepalive: (options.method && options.method !== 'GET' && String(options.body||'').length < 60000) ? true : false
         });
         clearTimeout(timer);
         if(!res.ok){
@@ -1928,6 +1936,7 @@ async function flushPendingQueueToCloud(cloudRows){
           syncedCount++;
         }
       }catch(e){
+        noteSyncErr(e);
         remaining.push(item);
       }
     }
@@ -1964,6 +1973,7 @@ async function flushPendingQueueToCloud(cloudRows){
           });
         }
       }catch(e){
+        noteSyncErr(e);
         remainingOps.push(op);
       }
     }
@@ -1992,7 +2002,7 @@ async function fetchAllRecords(){
     const pendingTotal = stillPending.length + stillOps.length;
     const pendingTag = pendingTotal ? ` · ${pendingTotal}条待传` : '';
     $('cloudSyncDot').style.background = 'var(--green)';
-    $('cloudSyncText').innerText = `云端已极速直连 (${allRecords.length} 条${pendingTag})`;
+    if(!pendingTotal) window.__lastSyncErr=''; $('cloudSyncText').innerText = `云端已极速直连 (${allRecords.length} 条${pendingTag})${pendingTotal&&window.__lastSyncErr?' · 上传被拒：'+window.__lastSyncErr:''}`;
     if($('headerSyncDot')) $('headerSyncDot').style.background = 'var(--green)';
     if($('headerSyncLabel')) $('headerSyncLabel').innerText = `云端在线 (${allRecords.length}条${pendingTag})`;
     updateFormDatalists();
@@ -2041,6 +2051,7 @@ async function addRecord(rec){
     if(newId && Array.isArray(rec.images) && rec.images.length) recordImagesCache.set(newId, rec.images);
     return newId;
   }catch(e){
+    if(/^HTTP \d+/.test(String(e&&e.message))){ noteSyncErr(e); showToast('云端拒绝保存：'+window.__lastSyncErr+'（已先保存在本机）','error'); }
     // 未连接到云端时：完整保存记录（包含图片、签名、序列号）至本地缓存与离线待同步队列
     const tempId = Date.now() + Math.floor(Math.random()*100000);
     const localRec = {...rec, id: tempId, _pendingSync: true, _imgLoaded: true};
@@ -3394,7 +3405,7 @@ function renderTable(){
             <td><span class="device-link" data-act="life" data-name="${escapeHtml(r.device_name)}">${escapeHtml(r.device_name)}</span>${tags}</td>
             <td>${escapeHtml(r.device_model||'-')}</td><td>${snHtml}</td><td>${r.quantity||1}台</td>
             <td>${escapeHtml(r.operator)}</td><td>${escapeHtml(r.counterparty||'-')}</td>
-            <td>${r.expectedReturnDate||'-'}</td><td>${escapeHtml(r.remarks||'-')}</td>${isLoggedIn ? `<td class="col-action-sticky" style="position:${stickyEnabled?'sticky':'static'};text-align:center;">
+            <td>${r.expectedReturnDate||'-'}</td><td>${usageDaysCell(r)}</td><td>${escapeHtml(r.remarks||'-')}</td>${isLoggedIn ? `<td class="col-action-sticky" style="position:${stickyEnabled?'sticky':'static'};text-align:center;">
                 <div class="action-dropdown-wrap">
                     <button type="button" class="action-trigger-btn" onclick="window.__toggleActionMenu(event, this)"><i data-lucide="settings-2" class="ui-icon"></i> 操作 ▾</button>
                     <div class="action-popover-menu" style="display:none !important;">${btns}</div>
@@ -5130,6 +5141,7 @@ function applyLanguage(lang) {
 
     if(typeof window.__syncStartupNoticeLang === 'function') window.__syncStartupNoticeLang(lang);
     if(can.manageUsers()) renderUserTable();
+    if(window.__i18nApply) window.__i18nApply(lang);
     if(window.lucide) lucide.createIcons();
 }
 
@@ -5224,7 +5236,7 @@ renderTable=function(){
   __renderTableOrig();
   const total=getFiltered().length,tb=$('recordsBody');
   if(tb&&total>recPageLimit){
-    tb.insertAdjacentHTML('beforeend',`<tr><td colspan="11" style="text-align:center;padding:16px;"><button type="button" class="btn-secondary" id="loadMoreRows" style="padding:8px 22px;">加载更多（已显示 ${recPageLimit} / ${total} 条）</button></td></tr>`);
+    tb.insertAdjacentHTML('beforeend',`<tr><td colspan="12" style="text-align:center;padding:16px;"><button type="button" class="btn-secondary" id="loadMoreRows" style="padding:8px 22px;">加载更多（已显示 ${recPageLimit} / ${total} 条）</button></td></tr>`);
     $('loadMoreRows').onclick=()=>{recPageLimit+=100;renderTable();};
   }
 };
@@ -5251,6 +5263,60 @@ window.__setLowStock=function(){
 };
 refreshLowStockBtn();
 
+
+// ===== 多语言：通用文本翻译层（不改动任何业务函数，只替换界面文字） =====
+const I18N_ROWS=[
+['库存台账','Inventory','လက်ကျန်စာရင်း'],['缝纫统计','Analytics','စာရင်းအင်း'],['操作日志','Audit Logs','လုပ်ဆောင်မှုမှတ်တမ်း'],['云端与数据','Cloud & Data','Cloud ဒေတာ'],['个性化设置','Settings','စနစ်ပြင်ဆင်မှု'],['用户管理','Users','အသုံးပြုသူများ'],['系统操作说明','User Guide','အသုံးပြုပုံလမ်းညွှန်'],['设备看板','Dashboard','စက်ပစ္စည်းဇယား'],
+['缝纫设备流转登记','Equipment Flow Registration','စက်ပစ္စည်းလည်ပတ်မှု မှတ်ပုံတင်'],['缝纫统计报表','Analytics Report','စာရင်းအင်းအစီရင်ခံစာ'],['操作审计日志','Audit Log','လုပ်ဆောင်မှု စစ်ဆေးမှတ်တမ်း'],['云端与数据管理','Cloud & Data Management','Cloud နှင့် ဒေတာစီမံခန့်ခွဲမှု'],['个性化与系统偏好设置','Personalization & Preferences','စိတ်ကြိုက်နှင့် စနစ်ရွေးချယ်မှုများ'],['用户管理控制台','User Management','အသုံးပြုသူ စီမံခန့်ခွဲမှု'],['技术支持与联系我们','Support & Contact','နည်းပညာအကူအညီနှင့် ဆက်သွယ်ရန်'],['邮箱与热线','Email & Hotline','အီးမေးလ်နှင့် ဖုန်းလိုင်း'],['六大高频业务场景实操指南','Guide to the 6 Common Workflows','အဓိကလုပ်ငန်းစဉ် ၆ ခု လမ်းညွှန်'],['设备生命周期档案','Device Lifecycle Record','စက်ပစ္စည်း သက်တမ်းမှတ်တမ်း'],['数据视图','Data View','ဒေတာမြင်ကွင်း'],['按设备品类汇总','By Device Category','စက်အမျိုးအစားအလိုက်'],['设备品类汇总','Device Category Summary','စက်အမျိုးအစား အကျဉ်းချုပ်'],['按车间/产线分布','By Workshop / Line','အလုပ်ရုံ/လိုင်းအလိုက်'],['车间/产线分布','Workshop / Line Distribution','အလုပ်ရုံ/လိုင်း ခွဲဝေမှု'],['近 30 天流转趋势','30-Day Flow Trend','၃၀ ရက် လည်ပတ်မှုလမ်းကြောင်း'],['设备类型分布','Device Type Mix','စက်အမျိုးအစား ခွဲဝေမှု'],['各类型记录数量','Records by Type','အမျိုးအစားအလိုက် မှတ်တမ်းအရေအတွက်'],
+['日期','Date','ရက်စွဲ'],['使用天数','Days in Use','အသုံးပြုရက်'],['时间','Time','အချိန်'],['类型','Type','အမျိုးအစား'],['设备','Device','စက်ပစ္စည်း'],['型号','Model','မော်ဒယ်'],['序列号','Serial No.','စီးရီးနံပါတ်'],['数量','Qty','ပမာဏ'],['经手人','Handler','တာဝန်ခံ'],['对方单位','Counterparty','ဆက်စပ်ဌာန'],['预计归还','Due Return','ပြန်အပ်ရန်ရက်'],['备注','Remarks','မှတ်ချက်'],['操作','Actions','လုပ်ဆောင်ချက်'],['设备名称','Device Name','စက်ပစ္စည်းအမည်'],['设备型号','Device Model','စက်မော်ဒယ်'],['累计入库','Total In','စုစုပေါင်းဝင်'],['累计出库','Total Out','စုစုပေါင်းထွက်'],['借出未还','Lent Out','ငှားထုတ်ထားဆဲ'],['借用未还','Borrowed','ငှားယူထားဆဲ'],['维修中','In Repair','ပြုပြင်နေဆဲ'],['当前可用库存','Available Stock','အသုံးပြုနိုင်သော လက်ကျန်'],['在用车间/分布','In-Use Locations','အသုံးပြုနေသောနေရာများ'],['车间 / 单位名称','Workshop / Unit','အလုပ်ရုံ/ဌာန'],['永久领用(出库)','Issued (Out)','အပြီးထုတ်ပေး'],['借出未还占用','Lent Out Qty','ငှားထုတ်ပမာဏ'],['当前在用合计','Total In Use','လက်ရှိအသုံးပြုမှုစုစုပေါင်း'],['设备配置明细','Equipment Details','စက်ပစ္စည်းအသေးစိတ်'],['流转类型','Flow Type','လည်ပတ်မှုအမျိုးအစား'],['序列号(SN)','Serial No. (SN)','စီးရီးနံပါတ် (SN)'],['接收/对方单位','Receiver / Counterparty','လက်ခံ/ဆက်စပ်ဌာန'],['备注说明','Notes','မှတ်ချက်'],['用户名','Username','အသုံးပြုသူအမည်'],['姓名','Name','အမည်'],['角色','Role','အခွင့်အရေး'],['在线状态','Online Status','အွန်လိုင်းအခြေအနေ'],['账号状态','Account Status','အကောင့်အခြေအနေ'],['操作人','Operator','လုပ်ဆောင်သူ'],['操作内容','Details','လုပ်ဆောင်ချက်အကြောင်းအရာ'],
+['入库','Stock In','ပစ္စည်းဝင်'],['出库','Stock Out','ပစ္စည်းထွက်'],['借出','Lent Out','ငှားထုတ်'],['借用','Borrowed','ငှားယူ'],['归还','Returned','ပြန်အပ်'],['维修/保养','Repair/Service','ပြုပြင်/ပြုစု'],['超期未还','Overdue','ရက်ကျော်မပြန်'],
+['序列号 (SN)','Serial No. (SN)','စီးရီးနံပါတ် (SN)'],['数量/台','Qty (units)','ပမာဏ/စက်'],['对方单位/车间','Counterparty / Workshop','ဆက်စပ်ဌာန/အလုပ်ရုံ'],['预计归还日期','Expected Return Date','ပြန်အပ်ရန် ရက်စွဲ'],['序列号 (点击看单机)','Serial No. (tap to view)','စီးရီးနံပါတ် (နှိပ်ကြည့်ရန်)'],['默认天数(0不填)','Default days (0 = blank)','ပုံသေရက် (၀=မဖြည့်)'],['默认经手人姓名','Default handler name','ပုံသေတာဝန်ခံအမည်'],['保存默认项','Save Defaults','ပုံသေများသိမ်းမည်'],
+['全部','All','အားလုံး'],['全部状态','All Statuses','အခြေအနေအားလုံး'],['全部类型','All Types','အမျိုးအစားအားလုံး'],['库存不足 / 0台','Low Stock / 0 units','လက်ကျန်နည်း / ၀ စက်'],['搜索设备...','Search devices...','စက်ပစ္စည်းရှာရန်...'],['搜索用户名...','Search username...','အသုံးပြုသူရှာရန်...'],['搜索操作内容...','Search details...','အကြောင်းအရာရှာရန်...'],['搜索设备/人员/序列号','Search device / person / SN','စက်/လူ/SN ရှာရန်'],['搜索设备名称/型号/车间...','Search name / model / workshop...','အမည်/မော်ဒယ်/အလုပ်ရုံ ရှာရန်...'],
+['保存','Save','သိမ်းမည်'],['取消','Cancel','ပယ်ဖျက်'],['确认','Confirm','အတည်ပြု'],['关闭','Close','ပိတ်'],['关闭窗口','Close Window','ပိတ်မည်'],['删除','Delete','ဖျက်'],['重置','Reset','ပြန်သတ်မှတ်'],['更新','Update','ပြင်ဆင်'],['创建','Create','ဖန်တီး'],['打印','Print','ပုံနှိပ်'],['提示','Notice','သတိပေးချက်'],['或','or','သို့'],['导出备份','Export Backup','Backup ထုတ်မည်'],['导出备份 (.json)','Export Backup (.json)','Backup ထုတ်မည် (.json)'],['恢复备份','Restore Backup','Backup ပြန်ယူမည်'],['恢复备份文件','Restore Backup File','Backup ဖိုင်ပြန်ယူမည်'],['导出当前台账','Export Current Ledger','လက်ရှိစာရင်းထုတ်မည်'],['紧急导出（含图片）','Emergency Export (with images)','အရေးပေါ်ထုတ်ယူ (ပုံပါ)'],['立即同步云端','Sync Cloud Now','Cloud သို့ယခုထပ်တူပြု'],['点击立即刷新云端数据','Tap to refresh cloud data','Cloud ဒေတာကို ယခုပြန်လည်ရယူ'],['清空日志','Clear Logs','မှတ်တမ်းရှင်း'],['清空云端与本地数据','Clear Cloud & Local Data','Cloud နှင့် ဒေတာအားလုံးရှင်း'],['新增用户','Add User','အသုံးပြုသူထည့်'],['开通新用户','Create New User','အသုံးပြုသူအသစ်ဖွင့်'],['系统登录','System Login','စနစ်ဝင်ရောက်'],['账号登录','Account Login','အကောင့်ဝင်ရောက်'],['确认登录','Confirm Login','ဝင်ရောက်မည်'],['请输入您的用户名和密码','Enter your username and password','အသုံးပြုသူအမည်နှင့် စကားဝှက်ထည့်ပါ'],['用户名 (登录账号)','Username (login)','အသုံးပြုသူအမည် (ဝင်ရန်)'],['真实姓名','Full Name','အမည်အပြည့်အစုံ'],['密码','Password','စကားဝှက်'],['留空则不修改','Leave blank to keep unchanged','မပြောင်းလိုပါက ဗလာထားပါ'],['角色权限','Role & Permissions','အခွင့်အရေး'],['角色权限说明','Role Permissions','အခွင့်အရေးရှင်းလင်းချက်'],['账号操作','Account Actions','အကောင့်လုပ်ဆောင်ချက်'],['Admin (管理员)','Admin (Administrator)','Admin (စီမံခန့်ခွဲသူ)'],['Member (可操作)','Member (Can operate)','Member (လုပ်ဆောင်နိုင်)'],['User (只读)','User (Read-only)','User (ကြည့်ရုံသာ)'],
+['主题强调色','Accent Color','အဓိကအရောင်'],['全局字体大小','Global Font Size','စာလုံးအရွယ်အစား'],['紧凑 (11px)','Compact (11px)','သေးငယ် (11px)'],['标准 (13px)','Standard (13px)','ပုံမှန် (13px)'],['舒适 (15px)','Comfortable (15px)','သက်သာ (15px)'],['表格布局与列宽习惯','Table Layout & Column Widths','ဇယားပုံစံနှင့်ကော်လံအကျယ်'],['云端自动刷新频率','Cloud Auto-Refresh','Cloud အလိုအလျောက်ပြန်ယူချိန်'],['每 15 秒（高频实时）','Every 15s (fast)','၁၅ စက္ကန့်တစ်ခါ (မြန်)'],['每 30 秒（标准）','Every 30s (standard)','၃၀ စက္ကန့်တစ်ခါ (ပုံမှန်)'],['每 60 秒（省流）','Every 60s (data saver)','၆၀ စက္ကန့်တစ်ခါ (ဒေတာသက်သာ)'],['关闭自动刷新','Auto-Refresh Off','အလိုအလျောက်ပြန်ယူမှုပိတ်'],['重置列宽','Reset Columns','ကော်လံပြန်ညှိ'],['恢复默认列宽','Restore Default Widths','ပုံသေကော်လံအကျယ်'],['高级数据管理','Advanced Data Management','အဆင့်မြင့် ဒေတာစီမံခန့်ခွဲမှု'],['经典科技蓝','Classic Tech Blue','ရိုးရာနည်းပညာအပြာ'],['极光幻夜紫','Aurora Purple','အော်ရိုရာ ခရမ်း'],['翡翠工业绿','Emerald Green','မြ စိမ်း'],['活力琥珀橙','Amber Orange','ပယင်း လိမ္မော်'],['中国红','China Red','တရုတ်နီ'],
+['上传 / 更换','Upload / Replace','တင်/လဲ'],['上传开单 LOGO','Upload Invoice LOGO','ဘောက်ချာ LOGO တင်'],['移除开单 LOGO','Remove Invoice LOGO','ဘောက်ချာ LOGO ဖယ်'],['恢复默认 LOGO','Restore Default LOGO','LOGO ပုံသေပြန်'],['选择图片','Choose Image','ပုံရွေးရန်'],['电子手写签名','E-Signature','လက်ရေးလက်မှတ်'],['领用/经手人电子手写签名','Handler E-Signature','တာဝန်ခံလက်ရေးလက်မှတ်'],['确认使用签名','Use Signature','လက်မှတ်သုံးမည်'],['扫描设备二维码标签','Scan Device QR Label','စက် QR တံဆိပ်စကင်န်'],['相册选码识别','Scan from Photos','ဓာတ်ပုံမှ QR ဖတ်'],['专属二维码贴纸','QR Sticker','QR စတစ်ကာ'],['一键复制微信催还话术','Copy Reminder Message','သတိပေးစာကူးယူ'],['分批部分归还','Partial Return','အပိုင်းလိုက်ပြန်အပ်'],['勾选要归还的设备序列号','Select serials to return','ပြန်အပ်မည့် SN ရွေးပါ'],['本次归还数量','Return Qty','ပြန်အပ်ပမာဏ'],['归还经手人','Returning Handler','ပြန်အပ်သူ'],['请输入归还经手人','Enter returning handler','ပြန်အပ်သူထည့်ပါ'],['确认归还','Confirm Return','ပြန်အပ်အတည်ပြု'],['复制系统链接','Copy System Link','စနစ်လင့်ခ်ကူးယူ'],
+['已退出登录','Logged out','ထွက်ပြီး'],['请输入用户名和密码','Enter username and password','အမည်နှင့် စကားဝှက်ထည့်ပါ'],['用户名不存在','Username not found','အသုံးပြုသူအမည်မရှိပါ'],['密码错误','Wrong password','စကားဝှက်မှား'],['记录已删除','Record deleted','မှတ်တမ်းဖျက်ပြီး'],['删除失败','Delete failed','ဖျက်မရပါ'],['归还成功','Returned successfully','ပြန်အပ်ပြီး'],['归还失败','Return failed','ပြန်အပ်မရပါ'],['操作失败','Operation failed','မအောင်မြင်ပါ'],['请输入设备名称','Please enter device name','စက်အမည်ထည့်ပါ'],['您无权删除数据','No permission to delete','ဖျက်ခွင့်မရှိပါ'],['无权操作','No permission','ခွင့်မရှိပါ'],['已同步云端数据','Cloud data synced','Cloud ဒေတာထပ်တူပြုပြီး'],['云端暂未连通，当前使用本地缓存','Cloud unreachable, using local cache','Cloud မချိတ်ဆက်နိုင်၊ ဖုန်းထဲဒေတာသုံးနေ'],['网络已恢复，正在同步数据...','Network restored, syncing...','အင်တာနက်ပြန်ရ၊ ထပ်တူပြုနေ...'],['网络已断开，当前显示本地缓存','Network lost, showing local cache','အင်တာနက်ပြတ်၊ ဖုန်းထဲဒေတာပြနေ'],['已恢复记录','Record restored','မှတ်တမ်းပြန်ရပြီး'],['备份已导出','Backup exported','Backup ထုတ်ပြီး'],['Excel 已导出','Excel exported','Excel ထုတ်ပြီး'],['PDF 报表已成功导出','PDF exported successfully','PDF ထုတ်ပြီး'],['状态已更新','Status updated','အခြေအနေပြင်ပြီး'],['账号已开通','Account created','အကောင့်ဖွင့်ပြီး'],['云端数据已刷新','Cloud data refreshed','Cloud ဒေတာပြန်ယူပြီး'],['数据已全部清空','All data cleared','ဒေတာအားလုံးရှင်းပြီး'],['已清空','Cleared','ရှင်းပြီး'],['复制失败','Copy failed','ကူးယူမရပါ']
+];
+const I18N_MAP={};I18N_ROWS.forEach(r=>{I18N_MAP[r[0]]={en:r[1],my:r[2]};});
+const I18N_ATTRS=['placeholder','title','alt'];
+const i18nSt=new WeakMap();let i18nLang='zh';
+function i18nT(str){const k=str.trim(),m=I18N_MAP[k];return(m&&m[i18nLang])?str.replace(k,m[i18nLang]):str;}
+function i18nNode(n){
+  if(n.nodeType===3){
+    const p=n.parentNode;if(!p||/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName))return;
+    let st=i18nSt.get(n);if(!st||n.nodeValue!==st.t){st={o:n.nodeValue,t:n.nodeValue};i18nSt.set(n,st);}
+    const t=i18nLang==='zh'?st.o:i18nT(st.o);if(t!==n.nodeValue)n.nodeValue=t;st.t=t;
+  }else if(n.nodeType===1&&n.hasAttribute){
+    for(const a of I18N_ATTRS){if(!n.hasAttribute(a))continue;
+      const cur=n.getAttribute(a),o=n.__i18o||(n.__i18o={});let r=o[a];
+      if(!r||cur!==r.t)o[a]=r={o:cur,t:cur};
+      const t=i18nLang==='zh'?r.o:i18nT(r.o);if(t!==cur)n.setAttribute(a,t);r.t=t;}
+  }
+}
+function i18nWalk(root){i18nNode(root);const w=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode()))i18nNode(n);}
+const i18nObs=new MutationObserver(ms=>{
+  if(i18nLang==='zh')return;
+  ms.forEach(m=>{if(m.type==='childList')m.addedNodes.forEach(i18nWalk);else i18nNode(m.target);});
+  i18nObs.takeRecords();
+});
+i18nObs.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:I18N_ATTRS});
+window.__i18nApply=function(lang){i18nLang=(lang==='en'||lang==='my')?lang:'zh';i18nWalk(document.body);if(window.__refreshCustomSelects)window.__refreshCustomSelects();};
+
+function usageDaysCell(r){
+  if(r.type!=='lend'&&r.type!=='borrow')return '-';
+  const start=r.rawTimestamp||0;if(!start)return '-';
+  let end=Date.now(),done=false;
+  if(getRemainingQty(r)<=0){
+    const rets=allRecords.filter(x=>x.type==='return'&&x.device_name===r.device_name&&x.rawTimestamp>start);
+    if(rets.length){end=Math.max(...rets.map(x=>x.rawTimestamp));done=true;}
+  }
+  const d=Math.max(1,Math.ceil((end-start)/86400000)),L=getCurrentLang();
+  const unit=L==='en'?(d>1?' days':' day'):(L==='my'?' ရက်':' 天');
+  const tag=done?` <span style="font-size:11px;color:var(--text-3);">${L==='en'?'Returned':(L==='my'?'ပြန်အပ်ပြီး':'已还')}</span>`:'';
+  const warn=isOverdue(r)?' style="color:var(--red);font-weight:700;"':' style="font-weight:600;"';
+  return `<span${warn}>${d}${unit}</span>${tag}`;
+}
+function noteSyncErr(e){window.__lastSyncErr=String((e&&e.message)||e||'').slice(0,140);}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
 else init();
 })();
