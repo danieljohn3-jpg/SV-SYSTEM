@@ -1004,6 +1004,17 @@ body.dark-mode .form-grid input,body.dark-mode .form-grid select,body.dark-mode 
 .glass-container .excel-header.is-compact .auth-btn{min-height:32px;padding-top:4px;padding-bottom:4px;white-space:nowrap}
 }
 @media(prefers-reduced-motion:reduce){.glass-container .excel-header,.glass-container .excel-header *{transition:none!important}}
+
+/* ===== 性能优化：只保留抬头的毛玻璃，其余区域不再做实时模糊（滚动时每帧重算，是电脑版卡顿的主因） ===== */
+.menu-bar,.form-card,.stat-item,.about-section,.settings-card,.header-contact{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+/* 抬头缩小后 LOGO 渐变流光暂停，减少滚动时的持续重绘 */
+.glass-container .excel-header.is-compact .logo-seventeen,
+.glass-container .excel-header.is-compact .logo-sub{animation-play-state:paused}
+
+/* ===== 手机/平板“添加到主屏幕”后：抬头避开顶部状态栏（时间/信号/电池）与灵动岛 ===== */
+@media(max-width:1023px){
+.glass-container .excel-header{padding-top:calc(env(safe-area-inset-top,0px) + 10px);padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+}
 </style>
 </head>
 <body>
@@ -2729,11 +2740,16 @@ function applyUserPreferences() {
     restartAutoSyncTimer(Number(syncMs));
 }
 
+let __autoSyncBusy = false;
 function restartAutoSyncTimer(intervalMs) {
     if(syncTimerId) clearInterval(syncTimerId);
     if(intervalMs > 0) {
         syncTimerId = setInterval(async () => {
-            if(!document.hidden && navigator.onLine) await refreshAll();
+            if(__autoSyncBusy) return;
+            if(!document.hidden && navigator.onLine){
+                __autoSyncBusy = true;
+                try { await refreshAll(false, true); } finally { __autoSyncBusy = false; }
+            }
         }, intervalMs);
     }
 }
@@ -3395,7 +3411,7 @@ document.addEventListener('scroll', () => {
     const portal = $('globalActionMenu');
     if (portal) portal.classList.remove('open');
     __activeActionTrigger = null;
-}, true);
+}, {capture:true, passive:true});
 
 function renderTable(){
     const isLoggedIn = currentUser && currentUser.username !== '访客';
@@ -4453,12 +4469,18 @@ async function verifyCloudSession() {
     }
 }
 
-async function refreshAll(silent = false){
+function __recordsSignature(){
+    return new Date().toDateString()+'|'+isCloudOnline+'|'+allRecords.length+'|'+allRecords.map(r=>[r.id,r.type,r.device_name,r.quantity,r.serial_number||'',r.counterparty||'',r.rawTimestamp||'',(r.remarks||'').length].join(',')).join(';');
+}
+async function refreshAll(silent = false, onlyIfChanged = false){
     if(!silent){
         verifyCloudSession().catch(()=>{});
         if(currentUser && currentUser.username !== '访客') sendUserHeartbeat(true);
     }
+    const sigBefore = onlyIfChanged ? __recordsSignature() : null;
     await fetchAllRecords();
+    // 定时自动同步时：数据没有变化就不重绘表格，避免每隔几秒卡一下
+    if(onlyIfChanged && sigBefore === __recordsSignature()) return;
     rebuildOverdueCache();
     renderOverdueBanner();
     renderStats();
@@ -4470,8 +4492,9 @@ async function refreshAll(silent = false){
 function bindEvents(){
 $('recordForm').addEventListener('submit',handleSubmit);
 $('clearFormBtn').addEventListener('click',clearForm);
-$('searchInput').addEventListener('input',e=>{currentSearch=e.target.value;renderTable(); if(window.lucide) lucide.createIcons();});
-$('cpSearchInput').addEventListener('input',e=>{currentCpSearch=e.target.value;renderTable(); if(window.lucide) lucide.createIcons();});
+const __debounce=(fn,ms)=>{let h;return (...a)=>{clearTimeout(h);h=setTimeout(()=>fn(...a),ms);};};
+$('searchInput').addEventListener('input',__debounce(e=>{currentSearch=e.target.value;renderTable(); if(window.lucide) lucide.createIcons();},140));
+$('cpSearchInput').addEventListener('input',__debounce(e=>{currentCpSearch=e.target.value;renderTable(); if(window.lucide) lucide.createIcons();},140));
 $('filterType').addEventListener('change',e=>{currentFilterType=e.target.value;renderTable(); if(window.lucide) lucide.createIcons();});
 
 // 表头点击排序（现代矢量排序图标动态切换）
@@ -4885,7 +4908,7 @@ function initCustomSelects() {
     });
     document.addEventListener('scroll', e => {
         if (!menu.contains(e.target)) closeMenu();
-    }, true);
+    }, {capture:true, passive:true});
 }
 
 initCustomAutocomplete();
@@ -5126,9 +5149,11 @@ async function init(){
     refreshAll();
     fetchAllUsers();
     // 离线模式下每 5 秒轻量化探测云端恢复，一旦连上立即自动同步所有离线登记资料
+    let offlineProbeBusy = false;
     setInterval(async () => {
-        if (!isCloudOnline && navigator.onLine) {
-            await refreshAll();
+        if (!isCloudOnline && navigator.onLine && !offlineProbeBusy) {
+            offlineProbeBusy = true; // 上一次探测还没结束就不再叠加新的请求
+            try { await refreshAll(false, true); } finally { offlineProbeBusy = false; }
         }
     }, 5000);
 
