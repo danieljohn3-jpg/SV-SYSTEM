@@ -983,6 +983,25 @@ body.dark-mode .form-grid input,body.dark-mode .form-grid select,body.dark-mode 
 .logo-sub{font-family:'Plus Jakarta Sans','PingFang SC','Noto Sans SC','Microsoft YaHei',sans-serif;font-style:normal;font-weight:800;font-size:clamp(11px,1.4vw,19px);line-height:1.15;letter-spacing:0;text-transform:none;padding-left:0;margin-top:0;width:0;min-width:100%;white-space:nowrap;text-align:justify;text-align-last:justify;overflow:visible;max-width:none}
 @media(max-width:768px){.logo-seventeen{font-size:clamp(20px,6vw,27px);letter-spacing:1.6px;max-width:none;overflow:visible}.logo-sub{font-size:11px;letter-spacing:0;overflow:visible}}
 @media(max-width:380px){.logo-seventeen{font-size:clamp(18px,5.8vw,22px)}.logo-sub{font-size:10px}}
+
+/* ===== 电脑版：页面向下滚动时，顶部抬头自动缩成单行，不再遮挡下方内容 ===== */
+@media(min-width:1024px){
+.glass-container .excel-header{transition:padding .3s ease,gap .3s ease,border-radius .3s ease,box-shadow .3s ease,background .3s ease}
+.glass-container .excel-header .custom-logo-slot{transition:height .3s ease,min-width .3s ease,max-width .3s ease}
+.glass-container .excel-header .logo-seventeen{transition:font-size .3s ease,letter-spacing .3s ease}
+.glass-container .excel-header .logo-text-group{transition:gap .3s ease}
+.glass-container .excel-header .logo-sub{max-height:32px;opacity:1;transition:max-height .3s ease,opacity .2s ease}
+.glass-container .excel-header.is-compact{flex-direction:row;align-items:center;justify-content:space-between;gap:16px;padding:7px 18px;border-radius:20px}
+.glass-container .excel-header.is-compact .logo-area{width:auto;min-height:0;flex:1 1 auto;min-width:0;gap:10px}
+.glass-container .excel-header.is-compact .header-right{width:auto;flex:0 0 auto;flex-wrap:nowrap;gap:10px}
+.glass-container .excel-header.is-compact .custom-logo-slot{height:34px;min-width:34px;max-width:96px}
+.glass-container .excel-header.is-compact .logo-seventeen{font-size:clamp(20px,1.7vw,26px);letter-spacing:clamp(1.5px,.25vw,4px)}
+.glass-container .excel-header.is-compact .logo-text-group{gap:0}
+.glass-container .excel-header.is-compact .logo-sub{max-height:0;opacity:0;overflow:hidden}
+.glass-container .excel-header.is-compact .live-badge,
+.glass-container .excel-header.is-compact .auth-btn{min-height:32px;padding-top:4px;padding-bottom:4px;white-space:nowrap}
+}
+@media(prefers-reduced-motion:reduce){.glass-container .excel-header,.glass-container .excel-header *{transition:none!important}}
 </style>
 </head>
 <body>
@@ -5284,6 +5303,8 @@ function syncFrozenHeaderOffsets() {
   const menu = document.getElementById('mainMenuBar');
   const container = document.getElementById('appContainer');
   if (!header) return;
+  const railNow = window.matchMedia('(min-width:1024px)').matches;
+  if (railNow && header.classList.contains('is-compact')) return; // 缩小状态保持原留白，滚动位置不跳
   const hHeight = header.offsetHeight;
   const mHeight = menu ? menu.offsetHeight : 0;
   const rail = window.matchMedia('(min-width:1024px)').matches;
@@ -5300,6 +5321,28 @@ if (window.ResizeObserver) {
   if (mEl) ro.observe(mEl);
 }
 syncFrozenHeaderOffsets();
+
+// 电脑版：向下滚动 → 抬头缩成单行；回到顶部 → 恢复完整抬头
+(function initCompactHeaderOnScroll(){
+  const header = document.querySelector('.excel-header');
+  if (!header) return;
+  const mq = window.matchMedia('(min-width:1024px)');
+  let ticking = false;
+  function update(){
+    ticking = false;
+    const y = window.pageYOffset || document.documentElement.scrollTop || 0;
+    const compact = header.classList.contains('is-compact');
+    if (!compact && mq.matches && y > 48) {
+      header.classList.add('is-compact');
+    } else if (compact && (y < 8 || !mq.matches)) {
+      header.classList.remove('is-compact');
+      syncFrozenHeaderOffsets();
+    }
+  }
+  window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+  window.addEventListener('resize', update);
+  update();
+})();
 
 
 // ===== 新增：本地二维码 / 删除撤销 / 分页 / 最低库存线 =====
