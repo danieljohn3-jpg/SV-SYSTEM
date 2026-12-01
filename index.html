@@ -1014,6 +1014,7 @@ body.dark-mode .form-grid input,body.dark-mode .form-grid select,body.dark-mode 
 /* ===== 手机/平板“添加到主屏幕”后：抬头避开顶部状态栏（时间/信号/电池）与灵动岛 ===== */
 @media(max-width:1023px){
 .glass-container .excel-header{padding-top:calc(env(safe-area-inset-top,0px) + 10px);padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+.glass-container .menu-bar{padding-top:8px;padding-bottom:4px}
 }
 
 /* ===== 电脑版：全屏铺满（去掉左右大空白），抬头与下方内容左右边缘对齐 ===== */
@@ -5358,9 +5359,10 @@ function syncFrozenHeaderOffsets() {
   if (!header) return;
   const railNow = window.matchMedia('(min-width:1024px)').matches;
   if (railNow && header.classList.contains('is-compact')) return; // 缩小状态保持原留白，滚动位置不跳
-  const hHeight = header.offsetHeight;
-  const mHeight = menu ? menu.offsetHeight : 0;
   const rail = window.matchMedia('(min-width:1024px)').matches;
+  // 手机/平板：抬头固定在最顶部，用它真实的底边位置（已含 iPhone 状态栏安全区）作为菜单栏起点（向下取整，菜单栏上方还有 8px 内边距，轻微重叠也不会遮住按钮）
+  const hHeight = rail ? header.offsetHeight : Math.floor(header.getBoundingClientRect().bottom);
+  const mHeight = menu ? (rail ? menu.offsetHeight : Math.ceil(menu.getBoundingClientRect().height)) : 0;
   if (menu) menu.style.top = rail ? '' : hHeight + 'px';
   if (container) container.style.paddingTop = (rail ? hHeight + 28 : hHeight + mHeight) + 'px';
 }
@@ -5380,6 +5382,21 @@ syncFrozenHeaderOffsets();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncFrozenHeaderOffsets(); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncFrozenHeaderOffsets).catch(()=>{});
 [150, 500, 1200, 2500].forEach(ms => setTimeout(syncFrozenHeaderOffsets, ms));
+// 自我校准（仅手机/平板）：启动后前 6 秒每 0.25 秒量一次；之后每次触摸、滚动、视口变化再量一次，发现菜单栏被盖住会自动归位
+(function selfHealHeaderOffsets(){
+  const mq = window.matchMedia('(min-width:1024px)');
+  let queued = false;
+  const queue = () => {
+    if (queued || mq.matches) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; syncFrozenHeaderOffsets(); });
+  };
+  window.addEventListener('scroll', queue, { passive: true });
+  window.addEventListener('touchstart', queue, { passive: true });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', queue);
+  let n = 0;
+  const iv = setInterval(() => { if (!mq.matches) syncFrozenHeaderOffsets(); if (++n >= 24) clearInterval(iv); }, 250);
+})();
 
 // 电脑版：向下滚动 → 抬头缩成单行；回到顶部 → 恢复完整抬头
 (function initCompactHeaderOnScroll(){
