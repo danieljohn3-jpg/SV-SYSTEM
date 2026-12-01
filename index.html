@@ -1012,7 +1012,14 @@ body.dark-mode .form-grid input,body.dark-mode .form-grid select,body.dark-mode 
 .glass-container .excel-header.is-compact .logo-sub{animation-play-state:paused}
 
 /* ===== 手机/平板“添加到主屏幕”后：抬头避开顶部状态栏（时间/信号/电池）与灵动岛 ===== */
-html,body{overscroll-behavior-y:none}  /* 手机往下猛拉时不再整页回弹，避免位置错乱 */
+/* ===== 性能：让滚动更顺滑 ===== */
+.glass-container .excel-header{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}   /* 抬头本身已接近不透明，去掉每帧重算的模糊 */
+body{background-attachment:scroll!important;background-image:none!important}                              /* 原来的 fixed 背景滚动时每帧整屏重绘 */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;transform:translateZ(0);background-image:radial-gradient(60% 45% at 18% 0,rgba(120,140,255,.30),transparent 70%),radial-gradient(45% 40% at 95% 12%,rgba(190,165,255,.26),transparent 70%),radial-gradient(50% 40% at 70% 100%,rgba(150,185,255,.22),transparent 70%),linear-gradient(180deg,#eef0fd,#e5e8fa)}
+body.dark-mode::before{background-image:radial-gradient(60% 45% at 18% 0,rgba(80,100,255,.18),transparent 70%),radial-gradient(45% 40% at 95% 12%,rgba(150,110,255,.14),transparent 70%)}
+@keyframes pulseOpacity{0%,100%{opacity:1}50%{opacity:.55}}
+.overdue-tag{animation:pulseOpacity 1.8s ease-in-out infinite!important;will-change:opacity}                /* 超期标签改为透明度闪烁（原来是阴影闪烁，每帧重绘） */
+.logo-seventeen,.logo-sub{animation-iteration-count:2!important}                                          /* LOGO 流光只播放 2 轮，不再无限循环重绘 */
 .returned-tag{display:inline-block;padding:2px 8px;border-radius:6px;background:rgba(34,168,90,.14);color:#168a47;font-size:10px;font-weight:700;margin-left:6px;white-space:nowrap}
 body.dark-mode .returned-tag{background:rgba(52,199,120,.2);color:#5fe3a1}
 @media(max-width:1023px){
@@ -3404,6 +3411,7 @@ window.__toggleActionMenu = (e, btn) => {
     }
     __activeActionTrigger = btn;
     portal.innerHTML = sourceMenu.innerHTML;
+    portal.querySelectorAll('[data-lucide-lazy]').forEach(el => { el.setAttribute('data-lucide', el.getAttribute('data-lucide-lazy')); el.removeAttribute('data-lucide-lazy'); });
     // Bind delegated actions inside portal
     portal.querySelectorAll('[data-act]').forEach(el => {
         el.addEventListener('click', () => {
@@ -3487,7 +3495,7 @@ function renderTable(){
             <td>${r.expectedReturnDate||'-'}</td><td>${usageDaysCell(r)}</td><td>${escapeHtml(r.remarks||'-')}</td>${isLoggedIn ? `<td class="col-action-sticky" style="position:${stickyEnabled?'sticky':'static'};text-align:center;">
                 <div class="action-dropdown-wrap">
                     <button type="button" class="action-trigger-btn" onclick="window.__toggleActionMenu(event, this)"><i data-lucide="settings-2" class="ui-icon"></i> 操作 ▾</button>
-                    <div class="action-popover-menu" style="display:none !important;">${btns}</div>
+                    <div class="action-popover-menu" style="display:none !important;">${btns.replace(/data-lucide=/g,'data-lucide-lazy=')}</div>
                 </div>
             </td>` : ''}
         </tr>`;
@@ -3670,7 +3678,7 @@ async function confirmReturn(){
         type:'return',device_name:r.device_name,device_model:r.device_model||'',
         serial_number:serials.join(', '),quantity:qty,operator:op,
         counterparty:r.counterparty||'',
-        remarks:`使用${usedDays}天 · 归还自 ${r.dateStr} 的${typeLabels[r.type]}记录`,
+        remarks:`${typeLabels[r.type]}已归还${remAfter>0?`（本次归还 ${qty} 台，剩余 ${remAfter} 台未还）`:''} · 使用${usedDays}天 · 归还自 ${r.dateStr} 的${typeLabels[r.type]}记录`,
         dateStr:formatDate(new Date(now)),rawTimestamp:now,
         expectedReturnDate:'',expectedReturnTimestamp:null,images:[]
     };
