@@ -1015,6 +1015,32 @@ body.dark-mode .form-grid input,body.dark-mode .form-grid select,body.dark-mode 
 @media(max-width:1023px){
 .glass-container .excel-header{padding-top:calc(env(safe-area-inset-top,0px) + 10px);padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
 }
+
+/* ===== 电脑版：全屏铺满（去掉左右大空白），抬头与下方内容左右边缘对齐 ===== */
+@media(min-width:1024px){
+#appContainer{padding-left:84px}                          /* 左侧导航胶囊栏：14px 边距 + 70px 宽 */
+.glass-container .excel-header{left:98px;right:14px}      /* 导航栏右侧留 14px，右边距 14px，与内容等宽 */
+.main-content{padding-left:14px;padding-right:14px}       /* 内容区左右各 14px（原来 30px） */
+footer{padding-left:14px;padding-right:14px}
+}
+
+/* ===== 清晰度提升：文字更黑更实、浅灰提示字加深、边框更清楚、卡片更不透明 ===== */
+:root{--text-1:#272b52;--text-2:#4f5480;--text-3:#767ba3;--border:rgba(45,55,130,.14);--border-hi:rgba(45,55,130,.24);--border-strong:rgba(45,55,130,.36);--glass-bg:rgba(255,255,255,.9)}
+body.dark-mode{--text-1:#e0e2fb;--text-2:#b8bce6;--text-3:#8b91bd;--border:rgba(160,170,255,.16);--border-hi:rgba(160,170,255,.28);--border-strong:rgba(160,170,255,.42);--glass-bg:rgba(21,25,54,.92)}
+body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;font-synthesis:none}
+input::placeholder,textarea::placeholder{color:var(--text-3);opacity:1}
+@media(min-width:1024px){
+.menu-bar .menu-item{color:rgba(255,255,255,.88);font-weight:700}
+.form-grid label{font-size:13px;font-weight:700;color:var(--text-0)}
+.form-grid input,.form-grid select,.form-grid textarea{font-size:14px}
+.form-grid .field-hint,.form-grid .field-error{font-size:12px}
+.stat-label,.stat-sub{font-size:12px}
+.search-filter-bar input,.search-filter-bar select{font-size:13px}
+.records-table{font-size:13px}
+.records-table th{font-size:12.5px;color:var(--text-1)}
+.badge,.serial-tag,.action-btn{font-size:12px}
+.btn-excel,.btn-pdf,.btn-print,.image-upload-btn,.action-trigger-btn{font-size:13px}
+}
 </style>
 </head>
 <body>
@@ -5344,10 +5370,16 @@ if (window.ResizeObserver) {
   const ro = new ResizeObserver(syncFrozenHeaderOffsets);
   const hEl = document.querySelector('.excel-header');
   const mEl = document.getElementById('mainMenuBar');
-  if (hEl) ro.observe(hEl);
-  if (mEl) ro.observe(mEl);
+  // 必须监听 border-box：主屏幕模式下抬头只是“顶部内边距(状态栏安全区)”变化，内容框不变，默认监听不到
+  if (hEl) ro.observe(hEl, { box: 'border-box' });
+  if (mEl) ro.observe(mEl, { box: 'border-box' });
 }
 syncFrozenHeaderOffsets();
+// 刚进入/从后台切回主屏幕应用时，安全区、字体可能稍后才就绪，多补几次测量，避免菜单栏被抬头盖住
+['load','pageshow','focus'].forEach(ev => window.addEventListener(ev, syncFrozenHeaderOffsets));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncFrozenHeaderOffsets(); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncFrozenHeaderOffsets).catch(()=>{});
+[150, 500, 1200, 2500].forEach(ms => setTimeout(syncFrozenHeaderOffsets, ms));
 
 // 电脑版：向下滚动 → 抬头缩成单行；回到顶部 → 恢复完整抬头
 (function initCompactHeaderOnScroll(){
