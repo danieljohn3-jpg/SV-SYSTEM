@@ -1012,6 +1012,9 @@ body.dark-mode .form-grid input,body.dark-mode .form-grid select,body.dark-mode 
 .glass-container .excel-header.is-compact .logo-sub{animation-play-state:paused}
 
 /* ===== 手机/平板“添加到主屏幕”后：抬头避开顶部状态栏（时间/信号/电池）与灵动岛 ===== */
+html,body{overscroll-behavior-y:none}  /* 手机往下猛拉时不再整页回弹，避免位置错乱 */
+.returned-tag{display:inline-block;padding:2px 8px;border-radius:6px;background:rgba(34,168,90,.14);color:#168a47;font-size:10px;font-weight:700;margin-left:6px;white-space:nowrap}
+body.dark-mode .returned-tag{background:rgba(52,199,120,.2);color:#5fe3a1}
 @media(max-width:1023px){
 .glass-container .excel-header{padding-top:calc(env(safe-area-inset-top,0px) + 10px);padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
 .glass-container .menu-bar{padding-top:8px;padding-bottom:4px}
@@ -2105,9 +2108,10 @@ async function fetchAllUsers(){
   }
 }
 
-async function addRecord(rec){
+async function addRecord(rec, opts = {}){
   const fp = getRecordFingerprint(rec);
-  if(allRecords.some(existing => getRecordFingerprint(existing) === fp)){
+  // opts.ignoreId：界面已先行显示的临时记录（如“确认归还”），不能把它当作重复，否则这条记录永远上传不到云端
+  if(allRecords.some(existing => existing.id !== opts.ignoreId && getRecordFingerprint(existing) === fp)){
     return null;
   }
   try{
@@ -2253,9 +2257,12 @@ function getEffectiveDate(custom){return custom?(parseDateInput(custom)||new Dat
 function parseSerialNumbers(str){if(!str||!str.trim())return [];return str.split(/[,，、\s]+/).map(s=>s.trim()).filter(Boolean);}
 
 function getReturnedSerials(rec){const returned=new Set();allRecords.filter(r=>r.type==='return'&&r.device_name===rec.device_name&&r.rawTimestamp>(rec.rawTimestamp||0)).forEach(r=>parseSerialNumbers(r.serial_number).forEach(sn=>returned.add(sn)));return returned;}
+function isSystemReturn(r){return !!r&&r.type==='return'&&/归还自\s*\S+\s*的\S{1,4}记录/.test(r.remarks||'');}
+// 仅统计“手动登记”的归还；点“归还”按钮生成的归还记录，原记录数量已在当时同步扣减，不能重复计算
+function getManualReturnedQty(rec){return allRecords.filter(r=>r.type==='return'&&!isSystemReturn(r)&&r.device_name===rec.device_name&&r.rawTimestamp>(rec.rawTimestamp||0)).reduce((s,r)=>s+(r.quantity||1),0);}
 function getReturnedQty(rec){return allRecords.filter(r=>r.type==='return'&&r.device_name===rec.device_name&&r.rawTimestamp>(rec.rawTimestamp||0)).reduce((s,r)=>s+(r.quantity||1),0);}
 function getRemainingSerials(rec){const orig=parseSerialNumbers(rec.serial_number);const ret=getReturnedSerials(rec);return orig.filter(sn=>!ret.has(sn));}
-function getRemainingQty(rec){const orig=parseSerialNumbers(rec.serial_number);if(orig.length>0)return getRemainingSerials(rec).length;return Math.max(0,(rec.quantity||1)-getReturnedQty(rec));}
+function getRemainingQty(rec){const orig=parseSerialNumbers(rec.serial_number);if(orig.length>0)return getRemainingSerials(rec).length;return Math.max(0,(rec.quantity||1)-getManualReturnedQty(rec));}
 
 function showToast(msg,type='success'){
     const colors={success:'#0071e3',error:'#ff3b30',warn:'#ff9500',info:'#af52de'};
@@ -3448,8 +3455,9 @@ function renderTable(){
     
     tbody.innerHTML=data.map(r=>{
         let btns='';
+        const remQty=(r.type==='lend'||r.type==='borrow')?getRemainingQty(r):-1;
         if(can.doAction()){
-            if((r.type==='lend'||r.type==='borrow')&&getRemainingQty(r)>0){
+            if(remQty>0){
                 btns+=`<button class="action-btn ${r.type==='lend'?'return-lend':'return-borrow'}" data-act="return" data-id="${r.id}"><i data-lucide="undo-2" class="ui-icon"></i> 归还</button>`;
             }
             if(r.type==='repair'&&getRemainingRepairQty(r)>0){
@@ -3472,7 +3480,7 @@ function renderTable(){
         const stickyEnabled = localStorage.getItem('seventeen_stickyAction') !== 'false';
 
         return `<tr class="${cls}">
-            <td>${r.dateStr}</td><td><span class="badge ${badgeMap[r.type]}">${typeLabels[r.type]}</span></td>
+            <td>${r.dateStr}</td><td><span class="badge ${badgeMap[r.type]}">${typeLabels[r.type]}</span>${remQty===0?`<span class="returned-tag">${({en:'Returned',my:'ပြန်အပ်ပြီး'})[getCurrentLang()]||'已归还'}</span>`:''}</td>
             <td><span class="device-link" data-act="life" data-name="${escapeHtml(r.device_name)}">${escapeHtml(r.device_name)}</span>${tags}</td>
             <td>${escapeHtml(r.device_model||'-')}</td><td>${snHtml}</td><td>${r.quantity||1}台</td>
             <td>${escapeHtml(r.operator)}</td><td>${escapeHtml(r.counterparty||'-')}</td>
@@ -3692,7 +3700,9 @@ async function confirmReturn(){
 
     (async()=>{
         try{
-            const tasks=[addRecord(data)];
+            // 先保证“归还记录”写入云端，再处理原借出/借用记录，避免只改了原记录、归还记录却丢失
+            await addRecord(data,{ignoreId:tempId});
+            const tasks=[];
             if(remAfter<=0){
                 tasks.push(deleteRecord(r.id));
             }else{
@@ -3705,6 +3715,10 @@ async function confirmReturn(){
             tasks.push(logAudit('return',`归还：${r.device_name} x${qty}（使用${usedDays}天）`));
             await Promise.all(tasks);
             await refreshAll(true);
+            // 云端有时会“假成功”（没有删除权限却不报错）：发现原记录还在，就明确提示，而不是悄悄停留在借出
+            if(remAfter<=0 && isCloudOnline && allRecords.some(x=>String(x.id)===String(r.id))){
+                showToast('云端没有删除原借出/借用记录，请检查 Supabase 的 DELETE（删除）权限','warn');
+            }
         }catch(e){
             console.warn('后台归还同步异常，已进入离线补传队列:',e);
         }
@@ -5360,8 +5374,8 @@ function syncFrozenHeaderOffsets() {
   const railNow = window.matchMedia('(min-width:1024px)').matches;
   if (railNow && header.classList.contains('is-compact')) return; // 缩小状态保持原留白，滚动位置不跳
   const rail = window.matchMedia('(min-width:1024px)').matches;
-  // 手机/平板：抬头固定在最顶部，用它真实的底边位置（已含 iPhone 状态栏安全区）作为菜单栏起点（向下取整，菜单栏上方还有 8px 内边距，轻微重叠也不会遮住按钮）
-  const hHeight = rail ? header.offsetHeight : Math.floor(header.getBoundingClientRect().bottom);
+  // 手机/平板：抬头固定在最顶部，用抬头自身的高度（已含 iPhone 状态栏安全区）作为菜单栏起点；不能用相对屏幕的位置，下拉回弹时那个位置会漂移
+  const hHeight = rail ? header.offsetHeight : Math.floor(header.getBoundingClientRect().height);
   const mHeight = menu ? (rail ? menu.offsetHeight : Math.ceil(menu.getBoundingClientRect().height)) : 0;
   if (menu) menu.style.top = rail ? '' : hHeight + 'px';
   if (container) container.style.paddingTop = (rail ? hHeight + 28 : hHeight + mHeight) + 'px';
@@ -5523,7 +5537,7 @@ function lendFinishedTs(rec){
     for(const x of rets){parseSerialNumbers(x.serial_number).forEach(sn=>need.delete(sn));if(!need.size)return x.rawTimestamp;}
   }else{
     let acc=0;const q=rec.quantity||1;
-    for(const x of rets){acc+=(x.quantity||1);if(acc>=q)return x.rawTimestamp;}
+    for(const x of rets){if(isSystemReturn(x))continue;acc+=(x.quantity||1);if(acc>=q)return x.rawTimestamp;}
   }
   return rets[rets.length-1].rawTimestamp;
 }
