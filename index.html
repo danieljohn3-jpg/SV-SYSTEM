@@ -3601,7 +3601,11 @@ function syncAllViews() {
 
 async function handleSubmit(e) {
     e.preventDefault();
-    if (!can.doAction()) return;
+    if (!can.doAction()) {
+        showToast('当前为只读访客模式，请先在右上角登录后再添加设备记录', 'warn');
+        if (typeof openLoginModal === 'function') openLoginModal();
+        return;
+    }
     const data = {
         type: $('type').value,
         device_name: $('deviceName').value.trim(),
@@ -3659,7 +3663,9 @@ async function handleSubmit(e) {
             }
             await logAudit('create', `新增记录：${data.device_name} (${typeLabels[data.type]} x${data.quantity})`);
         }
-        await refreshAll(true);
+        if (isCloudOnline && !allRecords.some(r => r._pendingSync)) {
+            await refreshAll(true);
+        }
     } catch (err) {
         console.error('保存同步异常:', err);
         persistAllRecordsCache();
