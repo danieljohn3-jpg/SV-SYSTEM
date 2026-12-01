@@ -2263,60 +2263,13 @@ function formatDate(d){return `${d.getFullYear()}年${d.getMonth()+1}月${d.getD
 function getEffectiveDate(custom){return custom?(parseDateInput(custom)||new Date()):new Date();}
 function parseSerialNumbers(str){if(!str||!str.trim())return [];return str.split(/[,，、\s]+/).map(s=>s.trim()).filter(Boolean);}
 
-function extractRefId(remarks) {
-    const m = String(remarks || '').match(/\[REF:#(\d+)\]/);
-    return m ? Number(m[1]) : null;
-}
-
-function getMatchedReturnRecords(rec) {
-    const recId = Number(rec.id);
-    const allReturns = allRecords.filter(r => r.type === 'return');
-    const exactMatches = allReturns.filter(r => extractRefId(r.remarks) === recId);
-    if (exactMatches.length > 0) return exactMatches;
-
-    return allReturns.filter(r => {
-        if (extractRefId(r.remarks) !== null) return false;
-        if (r.device_name !== rec.device_name) return false;
-        if ((r.rawTimestamp || 0) < (rec.rawTimestamp || 0)) return false;
-        if (rec.counterparty && r.counterparty && r.counterparty !== rec.counterparty) return false;
-        return true;
-    });
-}
-
-function getReturnedSerials(rec) {
-    const returned = new Set();
-    getMatchedReturnRecords(rec).forEach(r => {
-        parseSerialNumbers(r.serial_number).forEach(sn => returned.add(sn));
-    });
-    return returned;
-}
-
-function isSystemReturn(r) {
-    return !!r && r.type === 'return' && (/\[REF:#\d+\]/.test(r.remarks || '') || /归还自\s*\S+\s*的\S{1,4}记录/.test(r.remarks || ''));
-}
-
-function getManualReturnedQty(rec) {
-    return getMatchedReturnRecords(rec).filter(r => !isSystemReturn(r)).reduce((s, r) => s + (Number(r.quantity) || 1), 0);
-}
-
-function getReturnedQty(rec) {
-    return getMatchedReturnRecords(rec).reduce((s, r) => s + (Number(r.quantity) || 1), 0);
-}
-
-function getRemainingSerials(rec) {
-    const orig = parseSerialNumbers(rec.serial_number);
-    const ret = getReturnedSerials(rec);
-    return orig.filter(sn => !ret.has(sn));
-}
-
-function getRemainingQty(rec) {
-    if (rec.type !== 'lend' && rec.type !== 'borrow') return 0;
-    const orig = parseSerialNumbers(rec.serial_number);
-    if (orig.length > 0) return getRemainingSerials(rec).length;
-    const totalQty = Number(rec.quantity) || 1;
-    const returnedQty = getReturnedQty(rec);
-    return Math.max(0, totalQty - returnedQty);
-}
+function getReturnedSerials(rec){const returned=new Set();allRecords.filter(r=>r.type==='return'&&r.device_name===rec.device_name&&r.rawTimestamp>(rec.rawTimestamp||0)).forEach(r=>parseSerialNumbers(r.serial_number).forEach(sn=>returned.add(sn)));return returned;}
+function isSystemReturn(r){return !!r&&r.type==='return'&&/归还自\s*\S+\s*的\S{1,4}记录/.test(r.remarks||'');}
+// 仅统计“手动登记”的归还；点“归还”按钮生成的归还记录，原记录数量已在当时同步扣减，不能重复计算
+function getManualReturnedQty(rec){return allRecords.filter(r=>r.type==='return'&&!isSystemReturn(r)&&r.device_name===rec.device_name&&r.rawTimestamp>(rec.rawTimestamp||0)).reduce((s,r)=>s+(r.quantity||1),0);}
+function getReturnedQty(rec){return allRecords.filter(r=>r.type==='return'&&r.device_name===rec.device_name&&r.rawTimestamp>(rec.rawTimestamp||0)).reduce((s,r)=>s+(r.quantity||1),0);}
+function getRemainingSerials(rec){const orig=parseSerialNumbers(rec.serial_number);const ret=getReturnedSerials(rec);return orig.filter(sn=>!ret.has(sn));}
+function getRemainingQty(rec){const orig=parseSerialNumbers(rec.serial_number);if(orig.length>0)return getRemainingSerials(rec).length;return Math.max(0,(rec.quantity||1)-getManualReturnedQty(rec));}
 
 function showToast(msg,type='success'){
     const colors={success:'#0071e3',error:'#ff3b30',warn:'#ff9500',info:'#af52de'};
@@ -3584,103 +3537,80 @@ function clearForm(){
     }
     $('formTitle').innerHTML='<i data-lucide="clipboard-plus" class="ui-icon" style="width:18px;height:18px;color:var(--accent);"></i> 缝纫设备流转登记';$('submitFormBtn').innerHTML='<i data-lucide="check-circle-2" class="ui-icon"></i> 保存记录'; if(window.lucide) lucide.createIcons();
 }
-function syncAllViews() {
-    rebuildOverdueCache();
-    renderOverdueBanner();
-    renderStats();
-    renderTable();
-    updateFormDatalists();
-    if ($('inventoryModal') && $('inventoryModal').classList.contains('active')) {
-        renderInventoryModal();
-    }
-    if ($('reportModal') && $('reportModal').classList.contains('active')) {
-        renderReport();
-    }
-    if (window.lucide) lucide.createIcons();
-}
-
-async function handleSubmit(e) {
+async function handleSubmit(e){
     e.preventDefault();
-    if (!can.doAction()) {
-        showToast('当前为只读访客模式，请先在右上角登录后再添加设备记录', 'warn');
-        if (typeof openLoginModal === 'function') openLoginModal();
-        return;
-    }
-    const data = {
-        type: $('type').value,
-        device_name: $('deviceName').value.trim(),
-        device_model: $('deviceModel').value.trim(),
-        serial_number: $('serialNumber').value.trim(),
-        quantity: Math.max(1, parseInt($('quantity').value) || 1),
-        operator: $('operator').value.trim() || currentUser.username,
-        counterparty: $('counterparty').value.trim(),
-        remarks: $('remarks').value.trim(),
-        dateStr: formatDate(getEffectiveDate($('recordDate').value)),
-        rawTimestamp: getEffectiveDate($('recordDate').value).getTime(),
-        expectedReturnDate: $('expectedReturnDate').value,
-        expectedReturnTimestamp: $('expectedReturnDate').value ? getEffectiveDate($('expectedReturnDate').value).getTime() : null,
-        images: [...pendingImages]
+    if(!can.doAction()) return;
+    const data={
+        type:$('type').value,
+        device_name:$('deviceName').value.trim(),
+        device_model:$('deviceModel').value.trim(),
+        serial_number:$('serialNumber').value.trim(),
+        quantity:Math.max(1,parseInt($('quantity').value)||1),
+        operator:$('operator').value.trim() || currentUser.username,
+        counterparty:$('counterparty').value.trim(),
+        remarks:$('remarks').value.trim(),
+        dateStr:formatDate(getEffectiveDate($('recordDate').value)),
+        rawTimestamp:getEffectiveDate($('recordDate').value).getTime(),
+        expectedReturnDate:$('expectedReturnDate').value,
+        expectedReturnTimestamp:$('expectedReturnDate').value ? getEffectiveDate($('expectedReturnDate').value).getTime() : null,
+        images:[...pendingImages]
     };
-    if (!data.device_name) { showToast('请输入设备名称', 'error'); return; }
-
-    if (data.type === 'out' || data.type === 'lend') {
-        const inv = computeInventoryData().find(i => i.device_name === data.device_name && (i.device_model === (data.device_model || '-')));
-        if (inv && inv.available < data.quantity && !editingRecordId) {
-            showToast(`提示：「${data.device_name}」当前可用库存为 ${inv.available} 台，本次登记 ${data.quantity} 台`, 'warn');
-        }
-    }
-
+    if(!data.device_name){showToast('请输入设备名称','error');return;}
+    
     const btn = $('submitFormBtn');
     const origHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<i data-lucide="loader-2" class="ui-icon"></i> 正在保存并同步...';
-    if (window.lucide) lucide.createIcons();
+    btn.innerHTML = '<i data-lucide="loader-2" class="ui-icon"></i> 正在上传云端...';
+    if(window.lucide) lucide.createIcons();
 
-    try {
+    try{
         const wasEditing = !!editingRecordId;
         const targetEditId = editingRecordId;
-        const tempId = Date.now() + Math.floor(Math.random() * 10000);
-
-        if (wasEditing) {
-            allRecords = allRecords.map(r => Number(r.id) === Number(targetEditId) ? { ...r, ...data, id: targetEditId } : r);
-        } else {
-            allRecords = [{ ...data, id: tempId, _pendingSync: true, _imgLoaded: true }, ...allRecords];
+        if(wasEditing){
+            allRecords = allRecords.map(r => r.id === targetEditId ? { ...r, ...data, id: targetEditId } : r);
+        }else{
+            const tempId = Date.now() + Math.floor(Math.random() * 10000);
+            allRecords = [{ ...data, id: tempId, _pendingSync: true }, ...allRecords];
         }
-
         persistAllRecordsCache();
         clearForm();
-        syncAllViews();
-        showToast(wasEditing ? '修改已保存，正在同步云端与报表...' : '登记成功，正在同步云端与报表...', 'success');
+        rebuildOverdueCache();
+        renderOverdueBanner();
+        renderStats();
+        renderTable(); if(window.lucide) lucide.createIcons();
+        showToast(wasEditing ? '更新成功（云端同步中）' : '保存成功（云端同步中）', 'success');
 
-        if (wasEditing) {
-            await updateRecord(targetEditId, data);
-            await logAudit('update', `更新记录：${data.device_name} (${typeLabels[data.type]} x${data.quantity})`);
-        } else {
-            const realId = await addRecord(data, { ignoreId: tempId });
-            if (realId) {
-                allRecords = allRecords.map(r => r.id === tempId ? { ...r, id: realId, _pendingSync: false } : r);
-                persistAllRecordsCache();
+        (async () => {
+            try {
+                if(wasEditing){
+                    await updateRecord(targetEditId, data);
+                    await logAudit('update', `更新记录：${data.device_name}`);
+                }else{
+                    await addRecord(data);
+                    await logAudit('create', `新增记录：${data.device_name}`);
+                }
+                await refreshAll(true);
+            } catch (syncErr) {
+                console.warn('后台同步稍后重试:', syncErr);
             }
-            await logAudit('create', `新增记录：${data.device_name} (${typeLabels[data.type]} x${data.quantity})`);
-        }
-        if (isCloudOnline && !allRecords.some(r => r._pendingSync)) {
-            await refreshAll(true);
-        }
-    } catch (err) {
-        console.error('保存同步异常:', err);
-        persistAllRecordsCache();
-        syncAllViews();
-        showToast('数据已安全保存至本机缓存，联网后将自动同步至云端', 'info');
+        })();
+    }catch(err){ 
+        console.error(err);
+        clearForm();
+        rebuildOverdueCache();
+        renderOverdueBanner();
+        renderStats();
+        renderTable(); if(window.lucide) lucide.createIcons();
+        showToast('内容已安全保存至本地，联网后自动同步云端','info'); 
     } finally {
         btn.disabled = false;
-        btn.innerHTML = origHtml;
-        if (window.lucide) lucide.createIcons();
+        btn.innerHTML = origHtml; if(window.lucide) lucide.createIcons();
     }
 }
 
 async function editRec(id){
     if(!can.doAction()) return;
-    const r=allRecords.find(x=>Number(x.id)===Number(id));if(!r)return;
+    const r=allRecords.find(x=>x.id===id);if(!r)return;
     editingRecordId=id;
     $('type').value=r.type; if(window.__refreshCustomSelects) window.__refreshCustomSelects();$('deviceName').value=r.device_name;$('deviceModel').value=r.device_model||'';
     $('serialNumber').value=r.serial_number||'';$('quantity').value=r.quantity||1;
@@ -3696,7 +3626,7 @@ async function editRec(id){
 
 async function delRec(id){
     if(!can.doDelete()) return showToast('您无权删除数据','error');
-    const r=allRecords.find(x=>Number(x.id)===Number(id));if(!r)return;
+    const r=allRecords.find(x=>x.id===id);if(!r)return;
     if(!await showConfirm({title:'确认删除',body:`确定删除记录「${escapeHtml(r.device_name)}」吗？`,danger:true,confirmText:'删除'})) return;
     try{
         await deleteRecord(id);
@@ -3705,9 +3635,10 @@ async function delRec(id){
     }catch(e){ showToast('删除失败','error'); }
 }
 
+// 归还
 function doReturn(id){
     if(!can.doAction()) return;
-    const r=allRecords.find(x=>Number(x.id)===Number(id));if(!r)return;
+    const r=allRecords.find(x=>x.id===id);if(!r)return;
     returnTargetId=id;
     const remainQty=getRemainingQty(r);
     const remainSerials=getRemainingSerials(r);
@@ -3725,74 +3656,81 @@ function doReturn(id){
     $('returnModal').classList.add('active');
 }
 
-async function confirmReturn() {
-    const r = allRecords.find(x => Number(x.id) === Number(returnTargetId));
-    if (!r) return;
-    const remainQty = getRemainingQty(r);
-    if (remainQty <= 0) {
-        $('returnModal').classList.remove('active');
-        showToast('该记录已全部归还', 'info');
-        return;
+async function confirmReturn(){
+    const r=allRecords.find(x=>x.id===returnTargetId);if(!r)return;
+    const remainQty=getRemainingQty(r);
+    let qty=Math.max(1,parseInt($('returnQuantityInput').value)||1);
+    if(qty>remainQty){showToast('归还数量不能超过未还数量','error');return;}
+    let serials=[];
+    const sec=$('returnSerialSection');
+    if(sec.style.display!=='none'){
+        serials=[...$('serialCheckList').querySelectorAll('input:checked')].map(i=>i.value);
+        if(serials.length!==qty){showToast('勾选序列号数量与归还数量不一致','error');return;}
     }
+    const op=$('returnOperatorInput').value.trim()||currentUser.username;
+    const now=Date.now();
+    const usedDays=Math.max(1,Math.ceil((now-(r.rawTimestamp||now))/86400000));
+    const remAfter=remainQty-qty;
+    const origSerials=parseSerialNumbers(r.serial_number);
+    const leftSerials=origSerials.filter(sn=>!serials.includes(sn));
 
-    let qty = Math.max(1, parseInt($('returnQuantityInput').value) || 1);
-    if (qty > remainQty) {
-        showToast(`归还数量不能超过当前未还数量（${remainQty} 台）`, 'error');
-        return;
-    }
-
-    let serials = [];
-    const sec = $('returnSerialSection');
-    if (sec.style.display !== 'none') {
-        serials = [...$('serialCheckList').querySelectorAll('input:checked')].map(i => i.value);
-        if (serials.length !== qty) {
-            showToast(`勾选的序列号数量（${serials.length}）与归还数量（${qty}）不一致`, 'error');
-            return;
-        }
-    }
-
-    const op = $('returnOperatorInput').value.trim() || currentUser.username;
-    const now = Date.now();
-    const usedDays = Math.max(1, Math.ceil((now - (r.rawTimestamp || now)) / 86400000));
-    const remAfter = remainQty - qty;
-
-    const data = {
-        type: 'return',
-        device_name: r.device_name,
-        device_model: r.device_model || '',
-        serial_number: serials.join(', '),
-        quantity: qty,
-        operator: op,
-        counterparty: r.counterparty || '',
-        remarks: `${typeLabels[r.type]}已归还${remAfter > 0 ? `（本次还 ${qty} 台，尚余 ${remAfter} 台未还）` : '（已全部结清）'} · 使用${usedDays}天 · 归还自 ${r.dateStr} 的${typeLabels[r.type]}记录 [REF:#${r.id}]`,
-        dateStr: formatDate(new Date(now)),
-        rawTimestamp: now,
-        expectedReturnDate: '',
-        expectedReturnTimestamp: null,
-        images: []
+    const data={
+        type:'return',device_name:r.device_name,device_model:r.device_model||'',
+        serial_number:serials.join(', '),quantity:qty,operator:op,
+        counterparty:r.counterparty||'',
+        remarks:`${typeLabels[r.type]}已归还${remAfter>0?`（本次归还 ${qty} 台，剩余 ${remAfter} 台未还）`:''} · 使用${usedDays}天 · 归还自 ${r.dateStr} 的${typeLabels[r.type]}记录`,
+        dateStr:formatDate(new Date(now)),rawTimestamp:now,
+        expectedReturnDate:'',expectedReturnTimestamp:null,images:[]
     };
 
     $('returnModal').classList.remove('active');
-    const tempId = now + Math.floor(Math.random() * 10000);
-    const localNewRec = { ...data, id: tempId, _usedDays: usedDays, _pendingSync: true, _imgLoaded: true };
+    const tempId=now+Math.floor(Math.random()*10000);
+    const localNewRec={...data,id:tempId,_usedDays:usedDays};
 
-    allRecords = [localNewRec, ...allRecords];
-    persistAllRecordsCache();
-    syncAllViews();
-    showToast(`归还成功（${qty} 台 · 使用 ${usedDays} 天），报表已同步更新`);
-
-    try {
-        const realId = await addRecord(data, { ignoreId: tempId });
-        if (realId) {
-            allRecords = allRecords.map(x => x.id === tempId ? { ...x, id: realId, _pendingSync: false } : x);
-            persistAllRecordsCache();
-        }
-        await logAudit('return', `归还：${r.device_name} x${qty}（关联单号#${r.id}，使用${usedDays}天）`);
-        await refreshAll(true);
-    } catch (e) {
-        console.warn('后台归还同步异常，已进入离线补传队列:', e);
-        persistAllRecordsCache();
+    if(remAfter<=0){
+        allRecords=[localNewRec,...allRecords.filter(x=>x.id!==r.id)];
+    }else{
+        allRecords=[
+            localNewRec,
+            ...allRecords.map(x=>x.id===r.id?{
+                ...x,
+                quantity:remAfter,
+                serial_number:leftSerials.join(', ')
+            }:x)
+        ];
     }
+    persistAllRecordsCache();
+    rebuildOverdueCache();
+    renderOverdueBanner();
+    renderStats();
+    renderTable(); if(window.lucide) lucide.createIcons();
+    showToast(`归还成功（使用 ${usedDays} 天）`);
+
+    (async()=>{
+        try{
+            // 先保证“归还记录”写入云端，再处理原借出/借用记录，避免只改了原记录、归还记录却丢失
+            await addRecord(data,{ignoreId:tempId});
+            const tasks=[];
+            if(remAfter<=0){
+                tasks.push(deleteRecord(r.id));
+            }else{
+                tasks.push(updateRecord(r.id,{
+                    ...r,
+                    quantity:remAfter,
+                    serial_number:leftSerials.join(', ')
+                }));
+            }
+            tasks.push(logAudit('return',`归还：${r.device_name} x${qty}（使用${usedDays}天）`));
+            await Promise.all(tasks);
+            await refreshAll(true);
+            // 云端有时会“假成功”（没有删除权限却不报错）：发现原记录还在，就明确提示，而不是悄悄停留在借出
+            if(remAfter<=0 && isCloudOnline && allRecords.some(x=>String(x.id)===String(r.id))){
+                showToast('云端没有删除原借出/借用记录，请检查 Supabase 的 DELETE（删除）权限','warn');
+            }
+        }catch(e){
+            console.warn('后台归还同步异常，已进入离线补传队列:',e);
+        }
+    })();
 }
 
 function showLifecycle(deviceName){
@@ -4584,14 +4522,22 @@ function __recordsSignature(){
     return new Date().toDateString()+'|'+isCloudOnline+'|'+allRecords.length+'|'+allRecords.map(r=>[r.id,r.type,r.device_name,r.quantity,r.serial_number||'',r.counterparty||'',r.rawTimestamp||'',(r.remarks||'').length].join(',')).join(';');
 }
 async function refreshAll(silent = false, onlyIfChanged = false){
-    const prevSig = onlyIfChanged ? __recordsSignature() : '';
+    if(!silent){
+        verifyCloudSession().catch(()=>{});
+        if(currentUser && currentUser.username !== '访客') sendUserHeartbeat(true);
+    }
+    const sigBefore = onlyIfChanged ? __recordsSignature() : null;
     await fetchAllRecords();
-    const nextSig = __recordsSignature();
-    if(onlyIfChanged && prevSig === nextSig) return;
-    syncAllViews();
-    if(!silent) showToast('数据与统计报表已实时同步', 'info');
+    // 定时自动同步时：数据没有变化就不重绘表格，避免每隔几秒卡一下
+    if(onlyIfChanged && sigBefore === __recordsSignature()) return;
+    rebuildOverdueCache();
+    renderOverdueBanner();
+    renderStats();
+    renderTable(); if(window.lucide) lucide.createIcons();
+    if(!silent && can.manageUsers()) fetchAllUsers().catch(()=>{});
 }
 
+// ================= 事件绑定（补全所有遗漏按钮与交互） =================
 function bindEvents(){
 $('recordForm').addEventListener('submit',handleSubmit);
 $('clearFormBtn').addEventListener('click',clearForm);
@@ -5161,88 +5107,64 @@ function updateExcelView(){
 
 // 报表图表渲染（补全近 30 天流转折线图与汇总清单）
 function renderReport(){
-    const inQty = allRecords.filter(r=>r.type==='in').reduce((s,r)=>s+(Number(r.quantity)||1),0);
-    const outQty = allRecords.filter(r=>r.type==='out').reduce((s,r)=>s+(Number(r.quantity)||1),0);
-    const lendQty = allRecords.filter(r=>r.type==='lend').reduce((s,r)=>s+(Number(r.quantity)||1),0);
-    const borrowQty = allRecords.filter(r=>r.type==='borrow').reduce((s,r)=>s+(Number(r.quantity)||1),0);
-    const retQty = allRecords.filter(r=>r.type==='return').reduce((s,r)=>s+(Number(r.quantity)||1),0);
-    const repairQty = allRecords.filter(r=>r.type==='repair').reduce((s,r)=>s+getRemainingRepairQty(r),0);
-    const unLend = allRecords.filter(r=>r.type==='lend').reduce((s,r)=>s+getRemainingQty(r),0);
-    const unBorrow = allRecords.filter(r=>r.type==='borrow').reduce((s,r)=>s+getRemainingQty(r),0);
-    const availStock = Math.max(0, inQty - outQty - unLend + unBorrow - repairQty);
+    const typeCount={in:0,out:0,lend:0,borrow:0,return:0,repair:0};
+    allRecords.forEach(r=>{if(typeCount[r.type]!==undefined)typeCount[r.type]+=r.quantity||1;});
+    const pieData=Object.keys(typeCount).map(k=>({name:typeLabels[k],value:typeCount[k]}));
+    const barData=Object.keys(typeCount).map(k=>({name:typeLabels[k],value:typeCount[k]}));
 
-    const textColor = darkMode ? '#d1d1d6' : '#424245';
-    const splitColor = darkMode ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.06)';
-
-    if (window.echarts) {
-        try {
-            const devQtyMap = {};
-            allRecords.forEach(r => { devQtyMap[r.device_name] = (devQtyMap[r.device_name]||0) + (Number(r.quantity)||1); });
-            const pieData = Object.entries(devQtyMap).map(([name,value])=>({name,value})).sort((a,b)=>b.value-a.value).slice(0,8);
-            const pieEl = $('chartPie');
-            if(pieEl){
-                const c1 = echarts.getInstanceByDom(pieEl) || echarts.init(pieEl);
-                c1.setOption({tooltip:{trigger:'item'},series:[{type:'pie',radius:['42%','70%'],label:{color:textColor,fontSize:11},data:pieData.length?pieData:[{name:'暂无数据',value:0}]}]});
-            }
-
-            const days = [], counts = [];
-            for(let i=29;i>=0;i--){
-                const d = new Date(Date.now() - i*86400000);
-                const ds = `${d.getMonth()+1}/${d.getDate()}`;
-                days.push(ds);
-                const start = new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
-                const end = start + 86400000;
-                counts.push(allRecords.filter(r=>r.rawTimestamp>=start && r.rawTimestamp<end).length);
-            }
-            const lineEl = $('chartLine');
-            if(lineEl){
-                const c2 = echarts.getInstanceByDom(lineEl) || echarts.init(lineEl);
-                c2.setOption({grid:{top:16,right:12,bottom:24,left:28},xAxis:{type:'category',data:days,axisLabel:{color:textColor,fontSize:10}},yAxis:{type:'value',minInterval:1,axisLabel:{color:textColor,fontSize:10},splitLine:{lineStyle:{color:splitColor}}},tooltip:{trigger:'axis'},series:[{type:'line',smooth:true,data:counts,areaStyle:{opacity:.18},itemStyle:{color:'#3956f0'}}]});
-            }
-
-            const barEl = $('chartBar');
-            if(barEl){
-                const c3 = echarts.getInstanceByDom(barEl) || echarts.init(barEl);
-                c3.setOption({grid:{top:16,right:12,bottom:24,left:34},xAxis:{type:'category',data:['入库','出库','借出','借用','归还','在修'],axisLabel:{color:textColor,fontSize:11}},yAxis:{type:'value',minInterval:1,axisLabel:{color:textColor,fontSize:10},splitLine:{lineStyle:{color:splitColor}}},tooltip:{trigger:'axis'},series:[{type:'bar',barWidth:'45%',data:[
-                    {value:inQty,itemStyle:{color:'#34c759'}},
-                    {value:outQty,itemStyle:{color:'#0071e3'}},
-                    {value:lendQty,itemStyle:{color:'#ff9500'}},
-                    {value:borrowQty,itemStyle:{color:'#af52de'}},
-                    {value:retQty,itemStyle:{color:'#30b0c7'}},
-                    {value:repairQty,itemStyle:{color:'#ff3b30'}}
-                ]}]});
-            }
-        } catch (chartErr) {
-            console.warn('图表渲染异常:', chartErr);
-        }
+    // 计算近 30 天流转趋势数据
+    const days = [];
+    const dailyCounts = [];
+    const now = new Date();
+    for (let i = 29; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+        const label = `${d.getMonth() + 1}/${d.getDate()}`;
+        const startTs = d.getTime();
+        const endTs = startTs + 86400000;
+        const count = allRecords
+            .filter(r => r.rawTimestamp >= startTs && r.rawTimestamp < endTs)
+            .reduce((sum, r) => sum + (r.quantity || 1), 0);
+        days.push(label);
+        dailyCounts.push(count);
     }
 
-    const invList = computeInventoryData();
-    $('reportDataList').innerHTML = `
-        <div class="report-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:16px;">
-            <div class="report-card"><div class="report-card-value" style="color:var(--accent);">${availStock}</div><div style="font-size:12px;color:var(--text-2);margin-top:4px;">当前可用库存(台)</div></div>
-            <div class="report-card"><div class="report-card-value" style="color:var(--green);">${inQty} / ${outQty}</div><div style="font-size:12px;color:var(--text-2);margin-top:4px;">累计入库 / 出库</div></div>
-            <div class="report-card"><div class="report-card-value" style="color:var(--orange);">${lendQty} <span style="font-size:13px;">(未还${unLend})</span></div><div style="font-size:12px;color:var(--text-2);margin-top:4px;">累计借出(台)</div></div>
-            <div class="report-card"><div class="report-card-value" style="color:var(--purple);">${borrowQty} <span style="font-size:13px;">(未还${unBorrow})</span></div><div style="font-size:12px;color:var(--text-2);margin-top:4px;">累计借用(台)</div></div>
-            <div class="report-card"><div class="report-card-value" style="color:var(--teal);">${retQty}</div><div style="font-size:12px;color:var(--text-2);margin-top:4px;">累计归还(台)</div></div>
-        </div>
+    if(!chartPie)chartPie=echarts.init($('chartPie'));
+    if(!chartLine)chartLine=echarts.init($('chartLine'));
+    if(!chartBar)chartBar=echarts.init($('chartBar'));
+
+    chartPie.setOption({tooltip:{trigger:'item'},legend:{bottom:0,textStyle:{fontSize:10}},series:[{type:'pie',radius:['40%','68%'],data:pieData,label:{fontSize:10}}]});
+    chartLine.setOption({
+        tooltip:{trigger:'axis'},
+        grid:{left:30,right:12,top:20,bottom:28},
+        xAxis:{type:'category',data:days,axisLabel:{fontSize:9}},
+        yAxis:{type:'value',minInterval:1,axisLabel:{fontSize:9}},
+        series:[{name:'流转台数',type:'line',smooth:true,data:dailyCounts,itemStyle:{color:'#0071e3'},areaStyle:{color:'rgba(0,113,227,0.12)'}}]
+    });
+    chartBar.setOption({tooltip:{trigger:'axis'},grid:{left:30,right:10,top:20,bottom:30},xAxis:{type:'category',data:barData.map(d=>d.name),axisLabel:{fontSize:10}},yAxis:{type:'value',minInterval:1,axisLabel:{fontSize:9}},series:[{type:'bar',data:barData.map(d=>d.value),itemStyle:{borderRadius:[4,4,0,0],color:'#34c759'}}]});
+
+    // 渲染设备汇总清单
+    const deviceMap = {};
+    allRecords.forEach(r => {
+        if(!deviceMap[r.device_name]) deviceMap[r.device_name] = { in:0, out:0, lend:0, borrow:0, return:0 };
+        if(deviceMap[r.device_name][r.type] !== undefined) deviceMap[r.device_name][r.type] += (r.quantity || 1);
+    });
+    const deviceNames = Object.keys(deviceMap);
+    $('reportDataList').innerHTML = deviceNames.length ? `
         <div class="report-section">
-            <h4 style="margin-bottom:12px;font-size:14px;">各设备实时流转与库存汇总（共 ${invList.length} 类）</h4>
+            <h4 style="margin-bottom:12px;">各设备流转汇总明细</h4>
             <div class="report-list">
-                ${invList.length ? invList.map(item => `
-                    <div class="report-list-item" style="flex-wrap:wrap;gap:8px;">
-                        <div><strong>${escapeHtml(item.device_name)}</strong> <span style="color:var(--text-3);font-size:12px;">(${escapeHtml(item.device_model)})</span></div>
-                        <div style="font-size:12px;color:var(--text-1);">
-                            入库 <strong>${item.inQty}</strong> · 出库 <strong>${item.outQty}</strong> · 
-                            借出未还 <strong style="color:var(--orange);">${item.unLend}</strong> · 
-                            借用未还 <strong style="color:var(--purple);">${item.unBorrow}</strong> · 
-                            在修 <strong style="color:var(--red);">${item.repairQty}</strong> · 
-                            <span class="${item.available > lowStockLimit() ? 'inv-badge-ok' : 'inv-badge-low'}">可用 ${item.available} 台</span>
-                        </div>
-                    </div>
-                `).join('') : '<div style="text-align:center;color:var(--text-3);padding:16px;">暂无设备流转数据</div>'}
+                ${deviceNames.map(name => {
+                    const s = deviceMap[name];
+                    return `<div class="report-list-item">
+                        <strong>${escapeHtml(name)}</strong>
+                        <span style="font-size:12px;color:var(--text-2);">入库:${s.in} | 出库:${s.out} | 借出:${s.lend} | 借用:${s.borrow} | 归还:${s.return}</span>
+                    </div>`;
+                }).join('')}
             </div>
-        </div>`;
+        </div>
+    ` : '';
+
+    setTimeout(()=>{chartPie.resize();chartLine.resize();chartBar.resize();},100);
 }
 
 async function init(){
