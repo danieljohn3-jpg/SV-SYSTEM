@@ -2061,12 +2061,12 @@ async function flushPendingQueueToCloud(cloudRows){
 async function fetchAllRecords(){
   try{
     const rows=await sbRequest(`${TABLE_RECORDS}?select=${LIST_COLUMNS}&order=raw_timestamp.desc`,{timeoutMs:10000,retries:1});
-    let cloudList=deduplicateRecordsList((rows||[]).map(mapFromCloud));
+    let cloudList=deduplicateRecordsList((rows||[]).map(mapFromCloud)).filter(r => !isRecentlyDeleted(r.id));
     // 如果有本地离线期间未同步的数据（新增/编辑/删除），立即自动补传到云端
     const syncedCount = await flushPendingQueueToCloud(cloudList);
     if(syncedCount > 0){
       const rows2=await sbRequest(`${TABLE_RECORDS}?select=${LIST_COLUMNS}&order=raw_timestamp.desc`,{timeoutMs:10000,retries:1});
-      cloudList=deduplicateRecordsList((rows2||[]).map(mapFromCloud));
+      cloudList=deduplicateRecordsList((rows2||[]).map(mapFromCloud)).filter(r => !isRecentlyDeleted(r.id));
       showToast(`云端已连接！已自动将离线期间的 ${syncedCount} 项登记/修改同步至云端`, 'success');
     }
     const stillPending = getPendingQueue();
@@ -2165,8 +2165,22 @@ async function updateRecord(id,newRec){
   }
 }
 
+const recentDeletedIds = new Map();
+function markRecentlyDeleted(id){
+  const numId = Number(id);
+  if(numId) recentDeletedIds.set(numId, Date.now() + 20000);
+}
+function isRecentlyDeleted(id){
+  const numId = Number(id);
+  const exp = recentDeletedIds.get(numId);
+  if(!exp) return false;
+  if(Date.now() > exp){ recentDeletedIds.delete(numId); return false; }
+  return true;
+}
+
 async function deleteRecord(id){
   const numId = Number(id);
+  markRecentlyDeleted(numId);
   const q = getPendingQueue();
   const qIdx = q.findIndex(item => Number(item.id) === numId);
   if(qIdx !== -1){
@@ -3566,10 +3580,10 @@ async function handleSubmit(e){
     try{
         const wasEditing = !!editingRecordId;
         const targetEditId = editingRecordId;
+        const tempId = wasEditing ? null : (Date.now() + Math.floor(Math.random() * 10000));
         if(wasEditing){
-            allRecords = allRecords.map(r => r.id === targetEditId ? { ...r, ...data, id: targetEditId } : r);
+            allRecords = allRecords.map(r => r.id === targetEditId ? { ...r, ...data, id: targetEditId, _pendingSync: true } : r);
         }else{
-            const tempId = Date.now() + Math.floor(Math.random() * 10000);
             allRecords = [{ ...data, id: tempId, _pendingSync: true }, ...allRecords];
         }
         persistAllRecordsCache();
@@ -3586,7 +3600,7 @@ async function handleSubmit(e){
                     await updateRecord(targetEditId, data);
                     await logAudit('update', `更新记录：${data.device_name}`);
                 }else{
-                    await addRecord(data);
+                    await addRecord(data, { ignoreId: tempId });
                     await logAudit('create', `新增记录：${data.device_name}`);
                 }
                 await refreshAll(true);
@@ -5141,6 +5155,21 @@ function renderReport(){
         series:[{name:'流转台数',type:'line',smooth:true,data:dailyCounts,itemStyle:{color:'#0071e3'},areaStyle:{color:'rgba(0,113,227,0.12)'}}]
     });
     chartBar.setOption({tooltip:{trigger:'axis'},grid:{left:30,right:10,top:20,bottom:30},xAxis:{type:'category',data:barData.map(d=>d.name),axisLabel:{fontSize:10}},yAxis:{type:'value',minInterval:1,axisLabel:{fontSize:9}},series:[{type:'bar',data:barData.map(d=>d.value),itemStyle:{borderRadius:[4,4,0,0],color:'#34c759'}}]});
+    requestAnimationFrame(()=>{
+        if(chartPie) chartPie.resize();
+        if(chartLine) chartLine.resize();
+        if(chartBar) chartBar.resize();
+    });
+    if(!window.__reportResizeBound){
+        window.__reportResizeBound = true;
+        window.addEventListener('resize', ()=>{
+            if($('reportModal') && $('reportModal').classList.contains('active')){
+                if(chartPie) chartPie.resize();
+                if(chartLine) chartLine.resize();
+                if(chartBar) chartBar.resize();
+            }
+        });
+    }
 
     // 渲染设备汇总清单
     const deviceMap = {};
@@ -5212,15 +5241,7 @@ async function init(){
     applyLanguage(getCurrentLang());
     clearForm(); if(window.lucide) lucide.createIcons();
 
-    // 每次打开页面自动弹出提醒 Message Box 绑定（中/英/缅三语同屏展示，无需切换）
-    const startupModal = $('startupWelcomeModal');
-    if (startupModal) {
-        startupModal.classList.add('active');
-        const closeStartup = () => startupModal.classList.remove('active');
-        if ($('startupModalCloseBtn')) $('startupModalCloseBtn').addEventListener('click', closeStartup);
-        if ($('startupModalConfirmBtn')) $('startupModalConfirmBtn').addEventListener('click', closeStartup);
-        startupModal.addEventListener('click', (e) => { if (e.target === startupModal) closeStartup(); });
-    }
+
 
     // 支持扫码直达单机序列号档案 (?sn=xxx) 或设备品类档案 (?device=xxx)
     const urlParams = new URLSearchParams(window.location.search);
@@ -5244,9 +5265,6 @@ const I18N_DICT = {
         scanQrBtn: '扫一扫查设备', resetColWidthBtn: '重置列宽',
         submitFormBtn: '保存记录', clearFormBtn: '清空表单',
         online: '在线', offline: '离线', offlineAt: (t) => `已离线 (${t} 时已离线)`,
-        startupTitle: '连接提示',
-        startupBody: '为保证数据正常上传与同步至云端，请在连接 VPN 后操作。若未连接，可能导致数据丢失或未更新。',
-        startupBtn: '确认并继续'
     },
     en: {
         navHome: 'Dashboard', navInventory: 'Inventory', navReport: 'Analytics',
@@ -5257,9 +5275,6 @@ const I18N_DICT = {
         scanQrBtn: 'Scan QR Code', resetColWidthBtn: 'Reset Columns',
         submitFormBtn: 'Save Record', clearFormBtn: 'Clear Form',
         online: 'Online', offline: 'Offline', offlineAt: (t) => `Offline (Left at ${t})`,
-        startupTitle: 'Connection Notice',
-        startupBody: 'To ensure data is properly uploaded and synced to the cloud, please connect to a VPN before proceeding. Otherwise, data may be lost or fail to update.',
-        startupBtn: 'Confirm & Continue'
     },
     my: {
         navHome: 'စက်ပစ္စည်းဇယား', navInventory: 'လက်ကျန်စာရင်း', navReport: 'စာရင်းအင်း',
@@ -5270,9 +5285,6 @@ const I18N_DICT = {
         scanQrBtn: 'QR ကုဒ်စကင်န်ဖတ်ရန်', resetColWidthBtn: 'ကော်လံပြန်ညှိမည်',
         submitFormBtn: 'မှတ်တမ်းသိမ်းမည်', clearFormBtn: 'ဖောင်ရှင်းမည်',
         online: 'အွန်လိုင်း', offline: 'အော့ဖ်လိုင်း', offlineAt: (t) => `အော့ဖ်လိုင်း (${t} တွင် ထွက်ခွာခဲ့သည်)`,
-        startupTitle: 'ချိတ်ဆက်မှု အသိပေးချက်',
-        startupBody: 'ဒေတာများ Cloud သို့ ပုံမှန်အတိုင်း အပ်လုဒ်တင်ပြီး ထပ်တူပြုနိုင်ရန် VPN ချိတ်ဆက်ပြီးမှ ဆက်လက်လုပ်ဆောင်ပါ။ မချိတ်ဆက်ထားပါက ဒေတာပျောက်ဆုံးခြင်း သို့မဟုတ် အပ်ဒိတ်မဖြစ်ခြင်းများ ရှိနိုင်ပါသည်။',
-        startupBtn: 'အတည်ပြုပြီး ဆက်လက်လုပ်ဆောင်မည်'
     }
 };
 
@@ -5308,7 +5320,6 @@ function applyLanguage(lang) {
         }
     });
 
-    if(typeof window.__syncStartupNoticeLang === 'function') window.__syncStartupNoticeLang(lang);
     if(can.manageUsers()) renderUserTable();
     if(window.__i18nApply) window.__i18nApply(lang);
     if(window.lucide) lucide.createIcons();
@@ -5577,37 +5588,7 @@ else init();
 
 
 
-<!-- 每次打开页面自动弹出的连接提示 Message Box（中/英/缅三语同屏展示） -->
-<div id="startupWelcomeModal" class="modal-overlay active" style="z-index: 99999;">
-<div class="common-modal modal-info" style="width:520px;max-width:94vw;">
-<div class="modal-head">
-  <h3 style="display:flex;align-items:center;gap:8px;font-size:16px;line-height:1.4;">
-    <i data-lucide="wifi" class="ui-icon" style="width:20px;height:20px;color:#fff;flex-shrink:0;"></i>
-    <span>连接提示 · Connection Notice · ချိတ်ဆက်မှု အသိပေးချက်</span>
-  </h3>
-  <button type="button" id="startupModalCloseBtn" aria-label="关闭">×</button>
-</div>
-<div class="modal-body" style="display:flex;flex-direction:column;gap:12px;padding:20px 22px;">
-  <div style="background:var(--accent-soft);border-left:4px solid var(--accent);padding:12px 15px;border-radius:0 10px 10px 0;color:var(--text-0);font-size:14px;line-height:1.65;">
-    <div style="font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.5px;margin-bottom:4px;">中文</div>
-    为保证数据正常上传与同步至云端，请在连接 VPN 后操作。若未连接，可能导致数据丢失或未更新。
-  </div>
-  <div style="background:var(--accent-soft);border-left:4px solid var(--accent);padding:12px 15px;border-radius:0 10px 10px 0;color:var(--text-0);font-size:13.5px;line-height:1.6;">
-    <div style="font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.5px;margin-bottom:4px;">ENGLISH</div>
-    To ensure data is properly uploaded and synced to the cloud, please connect to a VPN before proceeding. Otherwise, data may be lost or fail to update.
-  </div>
-  <div style="background:var(--accent-soft);border-left:4px solid var(--accent);padding:12px 15px;border-radius:0 10px 10px 0;color:var(--text-0);font-size:13.5px;line-height:1.8;">
-    <div style="font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.5px;margin-bottom:4px;">မြန်မာဘာသာ</div>
-    ဒေတာများ Cloud သို့ ပုံမှန်အတိုင်း အပ်လုဒ်တင်ပြီး ထပ်တူပြုနိုင်ရန် VPN ချိတ်ဆက်ပြီးမှ ဆက်လက်လုပ်ဆောင်ပါ။ မချိတ်ဆက်ထားပါက ဒေတာပျောက်ဆုံးခြင်း သို့မဟုတ် အပ်ဒိတ်မဖြစ်ခြင်းများ ရှိနိုင်ပါသည်။
-  </div>
-</div>
-<div class="modal-footer" style="justify-content:center;padding:0 22px 20px;">
-  <button type="button" class="btn-modal-primary" id="startupModalConfirmBtn" style="width:100%;padding:12px 20px;font-size:13.5px;line-height:1.4;">
-    确认并继续 · Confirm &amp; Continue · အတည်ပြုပြီး ဆက်လက်လုပ်ဆောင်မည်
-  </button>
-</div>
-</div>
-</div>
+
 
 </body>
 </html>
