@@ -35,6 +35,7 @@
           var s = document.createElement('script');
           s.src = fallbacks[key];
           s.dataset.retried = '1';
+          if(key === 'lucide.min.js') s.onload = function(){ if(window.lucide && window.lucide.createIcons) window.lucide.createIcons(); };
           document.head.appendChild(s);
           break;
         }
@@ -43,19 +44,12 @@
   }, true);
 })();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script async src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js" onload="window.lucide&&lucide.createIcons()"></script>
+<script async src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <link rel="dns-prefetch" href="https://seventeen-api.soft-sound-ec62.workers.dev">
 <link rel="preconnect" href="https://seventeen-api.soft-sound-ec62.workers.dev" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap" onload="this.onload=null;this.rel='stylesheet'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap"></noscript>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Audiowide&family=Rajdhani:wght@600;700&family=Montserrat:wght@700;900&family=Playfair+Display:wght@700;900&family=Cinzel:wght@700;900&family=Poppins:wght@600;800&family=Noto+Sans+SC:wght@500;700;900&family=Noto+Serif+SC:wght@600;900&family=Ma+Shan+Zheng&family=ZCOOL+XiaoWei&display=swap" onload="this.onload=null;this.rel='stylesheet'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Audiowide&family=Rajdhani:wght@600;700&family=Montserrat:wght@700;900&family=Playfair+Display:wght@700;900&family=Cinzel:wght@700;900&family=Poppins:wght@600;800&family=Noto+Sans+SC:wght@500;700;900&family=Noto+Serif+SC:wght@600;900&family=Ma+Shan+Zheng&family=ZCOOL+XiaoWei&display=swap"></noscript>
+<noscript></noscript>
+<noscript></noscript>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','SF Pro Text','Helvetica Neue','Segoe UI','Inter',sans-serif;-webkit-tap-highlight-color:transparent}
 :root{
@@ -1012,6 +1006,10 @@ body.dark-mode .form-grid input,body.dark-mode .form-grid select,body.dark-mode 
 .glass-container .excel-header.is-compact .logo-sub{animation-play-state:paused}
 
 /* ===== 手机/平板“添加到主屏幕”后：抬头避开顶部状态栏（时间/信号/电池）与灵动岛 ===== */
+/* ===== 首屏默认位置：JS 量好真实高度前先给个合理的留白，避免被顶栏/导航栏遮住或闪动（JS 量好后会自动覆盖） ===== */
+#appContainer{padding-top:calc(env(safe-area-inset-top,0px) + 164px)}
+@media(max-width:1023px){.glass-container .menu-bar{top:calc(env(safe-area-inset-top,0px) + 98px)}}
+@media(min-width:1024px){#appContainer{padding-top:182px}}
 /* ===== 性能：让滚动更顺滑 ===== */
 .glass-container .excel-header{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}   /* 抬头本身已接近不透明，去掉每帧重算的模糊 */
 body{background-attachment:scroll!important;background-image:none!important}                              /* 原来的 fixed 背景滚动时每帧整屏重绘 */
@@ -1053,6 +1051,10 @@ input::placeholder,textarea::placeholder{color:var(--text-3);opacity:1}
 .btn-excel,.btn-pdf,.btn-print,.image-upload-btn,.action-trigger-btn{font-size:13px}
 }
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Audiowide&family=Rajdhani:wght@600;700&family=Montserrat:wght@700;900&family=Playfair+Display:wght@700;900&family=Cinzel:wght@700;900&family=Poppins:wght@600;800&family=Noto+Sans+SC:wght@500;700;900&family=Noto+Serif+SC:wght@600;900&family=Ma+Shan+Zheng&family=ZCOOL+XiaoWei&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Audiowide&family=Rajdhani:wght@600;700&family=Montserrat:wght@700;900&family=Playfair+Display:wght@700;900&family=Cinzel:wght@700;900&family=Poppins:wght@600;800&family=Noto+Sans+SC:wght@500;700;900&family=Noto+Serif+SC:wght@600;900&family=Ma+Shan+Zheng&family=ZCOOL+XiaoWei&display=swap"></noscript>
 </head>
 <body>
 <div id="globalActionMenu" class="action-popover-menu"></div>
@@ -1818,30 +1820,33 @@ function saveCachedUsers(users) {
 function getPendingOps() {
   try { return JSON.parse(localStorage.getItem(PENDING_OPS_KEY) || '[]'); } catch(e) { return []; }
 }
+function __notifyStorageFull(){
+  if(window.__storageWarned) return;
+  window.__storageWarned = true;
+  try{ showToast('本机存储空间不足，新记录可能无法离线保存，请尽快连接网络同步','error'); }catch(e){}
+  setTimeout(()=>{ window.__storageWarned = false; }, 30000);
+}
 function setPendingOps(ops) {
-  try { localStorage.setItem(PENDING_OPS_KEY, JSON.stringify(ops)); } catch(e) {}
+  try { localStorage.setItem(PENDING_OPS_KEY, JSON.stringify(ops)); return true; } catch(e) { __notifyStorageFull(); return false; }
 }
 function enqueuePendingOp(op) {
   const ops = getPendingOps();
-  ops.push({ ...op, _ts: Date.now() });
+  ops.push({ ...op, _ts: Date.now(), _uid: Date.now() + '-' + Math.random().toString(36).slice(2, 8) });
   setPendingOps(ops);
 }
 function persistAllRecordsCache() {
+  // 缓存里不放图片（图片只保存在“待上传队列”里，避免重复占满本机空间）
   try {
-    localStorage.setItem('seventeen_cloud_cache_v1', JSON.stringify(allRecords));
-  } catch(e) {
-    try {
-      const slimCache = allRecords.map(r => r._pendingSync ? r : ({ ...r, images: [], _imgLoaded: false }));
-      localStorage.setItem('seventeen_cloud_cache_v1', JSON.stringify(slimCache));
-    } catch(err) {}
-  }
+    const slim = allRecords.map(r => ({ ...r, images: [], _imgLoaded: false }));
+    localStorage.setItem('seventeen_cloud_cache_v1', JSON.stringify(slim));
+  } catch(e) { __notifyStorageFull(); }
 }
 
 function getPendingQueue(){
   try { return JSON.parse(localStorage.getItem(PENDING_SYNC_KEY) || '[]'); } catch(e) { return []; }
 }
 function setPendingQueue(q){
-  try { localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify(q)); } catch(e) {}
+  try { localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify(q)); return true; } catch(e) { __notifyStorageFull(); return false; }
 }
 
 // 生成记录唯一指纹，彻底杜绝重复导入/重复备份导致的“一台变两台”
@@ -1859,18 +1864,56 @@ function getRecordFingerprint(r){
 }
 
 function deduplicateRecordsList(list){
+  // 已有云端编号的记录一律保留（同一天登记两台一模一样的设备是正常情况，不能当成重复删掉）
+  // 只有“本机临时记录”才会和云端同一条（指纹相同）合并，防止补传后出现两条
+  const isReal = item => item.id && Number(item.id) > 0 && Number(item.id) < 1e12;
   const seenIds = new Set();
-  const seenFp = new Set();
-  const out = [];
+  const realFp = new Set();
+  const keep = new Set();
   for(const item of list){
     if(!item) continue;
-    const hasRealId = item.id && Number(item.id) > 0 && Number(item.id) < 1e12;
-    if(hasRealId && seenIds.has(Number(item.id))) continue;
+    if(isReal(item)){
+      const id = Number(item.id);
+      if(seenIds.has(id)) continue;
+      seenIds.add(id);
+      realFp.add(getRecordFingerprint(item));
+      keep.add(item);
+    }
+  }
+  const seenTempIds = new Set();
+  const seenTempFp = new Set();
+  for(const item of list){
+    if(!item || isReal(item)) continue;
     const fp = getRecordFingerprint(item);
-    if(seenFp.has(fp)) continue;
-    if(hasRealId) seenIds.add(Number(item.id));
-    seenFp.add(fp);
-    out.push(item);
+    if(seenTempIds.has(item.id)) continue;
+    if(realFp.has(fp) || seenTempFp.has(fp)) continue;
+    seenTempIds.add(item.id);
+    seenTempFp.add(fp);
+    keep.add(item);
+  }
+  return list.filter(item => keep.has(item));
+}
+
+// 本地“最近改动”记录：云端返回的数据可能比我们刚做的改动更旧（云端慢时尤其明显），合并时以本地最新改动为准，避免刚登记的设备又消失
+const __overlay = { added: new Map(), removed: new Map(), edited: new Map() };
+const __OVERLAY_TTL = 120000;
+function __markAdded(rec){ if(rec && rec.id) __overlay.added.set(Number(rec.id), { at: Date.now(), rec }); }
+function __markRemoved(id){ const n = Number(id); __overlay.removed.set(n, Date.now()); __overlay.added.delete(n); __overlay.edited.delete(n); }
+function __markEdited(rec){ if(rec && rec.id) __overlay.edited.set(Number(rec.id), { at: Date.now(), rec }); }
+function __applyOverlay(list, startedAt){
+  const now = Date.now();
+  let out = list;
+  for(const [id, at] of [...__overlay.removed]){
+    if(now - at > __OVERLAY_TTL){ __overlay.removed.delete(id); continue; }
+    if(at >= startedAt) out = out.filter(r => Number(r.id) !== id);
+  }
+  for(const [id, o] of [...__overlay.added]){
+    if(now - o.at > __OVERLAY_TTL){ __overlay.added.delete(id); continue; }
+    if(o.at >= startedAt && !out.some(r => Number(r.id) === id)) out = [o.rec, ...out];
+  }
+  for(const [id, o] of [...__overlay.edited]){
+    if(now - o.at > __OVERLAY_TTL){ __overlay.edited.delete(id); continue; }
+    if(o.at >= startedAt) out = out.map(r => Number(r.id) === id ? { ...r, ...o.rec, id: r.id } : r);
   }
   return out;
 }
@@ -1883,7 +1926,7 @@ async function sbRequest(path,options={}){
   ].filter(Boolean);
   const headers={'apikey':SUPABASE_KEY,'Authorization':`Bearer ${SUPABASE_KEY}`,'Content-Type':'application/json','Prefer':options.prefer||'return=representation',...(options.headers||{})};
   const maxRetries = options.retries !== undefined ? options.retries : 1;
-  const timeoutMs = options.timeoutMs || 4500;
+  const timeoutMs = options.timeoutMs || 12000;
   let lastErr = null;
   for(const baseUrl of orderedEndpoints){
     const url=`${baseUrl}/rest/v1/${path}`;
@@ -1903,7 +1946,9 @@ async function sbRequest(path,options={}){
         clearTimeout(timer);
         if(!res.ok){
           const t = await res.text();
-          throw new Error(`HTTP ${res.status}: ${t}`);
+          const httpErr = new Error(`HTTP ${res.status}: ${t}`);
+          httpErr.httpStatus = res.status;
+          throw httpErr;
         }
         activeCloudEndpoint = baseUrl;
         if(res.status === 204) return null;
@@ -1912,9 +1957,12 @@ async function sbRequest(path,options={}){
       }catch(err){
         clearTimeout(timer);
         lastErr = err;
-        if(attempt < maxRetries){
-          await new Promise(r => setTimeout(r, 120 * (attempt + 1)));
-        }
+        // 4xx：请求本身被云端拒绝（权限/数据格式），重试和换线路都没用，直接报错
+        if(err && err.httpStatus && err.httpStatus < 500) throw err;
+        // 超时：云端只是慢，立刻原样重发只会更慢，改走下一条线路
+        const timedOut = !!(err && err.name === 'AbortError');
+        if(timedOut || attempt >= maxRetries) break;
+        await new Promise(r => setTimeout(r, 120 * (attempt + 1)));
       }
     }
   }
@@ -1930,7 +1978,12 @@ function mapFromCloud(row){
   if(Array.isArray(row.images)) recordImagesCache.set(row.id,row.images);
   return {id:row.id,type:row.type,device_name:row.device_name,device_model:row.device_model||'',serial_number:row.serial_number||'',quantity:row.quantity||1,operator:row.operator||'',counterparty:row.counterparty||'',remarks:row.remarks||'',dateStr:row.date_str,rawTimestamp:Number(row.raw_timestamp||0),expectedReturnDate:row.expected_return_date||'',expectedReturnTimestamp:row.expected_return_timestamp?Number(row.expected_return_timestamp):null,images:imgs,_imgLoaded:Array.isArray(row.images)||recordImagesCache.has(row.id)};
 }
-function mapToCloud(rec){return {type:rec.type,device_name:rec.device_name,device_model:rec.device_model||'',serial_number:rec.serial_number||'',quantity:rec.quantity||1,operator:rec.operator||'',counterparty:rec.counterparty||'',remarks:rec.remarks||'',date_str:rec.dateStr,raw_timestamp:rec.rawTimestamp,expected_return_date:rec.expectedReturnDate||'',expected_return_timestamp:rec.expectedReturnTimestamp||null,images:rec.images||[]};}
+function mapToCloud(rec, forPatch){
+  const out={type:rec.type,device_name:rec.device_name,device_model:rec.device_model||'',serial_number:rec.serial_number||'',quantity:rec.quantity||1,operator:rec.operator||'',counterparty:rec.counterparty||'',remarks:rec.remarks||'',date_str:rec.dateStr,raw_timestamp:rec.rawTimestamp,expected_return_date:rec.expectedReturnDate||'',expected_return_timestamp:rec.expectedReturnTimestamp||null};
+  if(!forPatch) out.images = rec.images || [];
+  else if(Array.isArray(rec.images) && (rec.images.length > 0 || rec._imagesTouched)) out.images = rec.images;
+  return out;
+}
 
 async function fetchRecordImagesOnDemand(id){
   if(recordImagesCache.has(id)) return recordImagesCache.get(id);
@@ -1985,94 +2038,110 @@ function hydrateFromLocalCacheInstant(){
   return false;
 }
 
+// 上传期间如果这条记录又被编辑/删除了，要把“之后的改动”补发给云端，不能让它丢掉
+function __reconcileAfterUpload(tempId, snap, newId){
+  const curQ = getPendingQueue().find(i => i.id === tempId);
+  const curMem = allRecords.find(r => r.id === tempId);
+  const cur = curQ || curMem;
+  if(!cur){ enqueuePendingOp({ type: 'delete', id: newId }); return; }
+  if(JSON.stringify(mapToCloud(cur)) !== snap) enqueuePendingOp({ type: 'update', id: newId, data: { ...cur, id: newId } });
+}
+const __inflightTemp = new Set();   // 正在上传中的临时记录，避免被同步任务重复上传
+
 // 网络恢复时自动将离线期间新增、编辑、删除的所有待同步操作安全补传至云端（绝不丢失、绝不重复）
 async function flushPendingQueueToCloud(cloudRows){
   let syncedCount = 0;
+  const insertedRows = [];
   const cloudFpSet = new Set((cloudRows || []).map(getRecordFingerprint));
+  const doneTempIds = new Set();
+  const opKey = o => o._uid || String(o._ts);
+  const doneOpKeys = new Set();
 
-  // 1. 先同步离线新增队列
-  const queue = getPendingQueue();
-  if(queue.length){
-    const remaining = [];
-    for(const item of queue){
-      const fp = getRecordFingerprint(item);
-      if(cloudFpSet.has(fp)){
-        continue;
-      }
-      try{
-        const inserted = await sbRequest(TABLE_RECORDS, {
-          method: 'POST',
-          body: JSON.stringify(mapToCloud(item)),
-          timeoutMs: 12000,
-          retries: 1
-        });
-        if(inserted && inserted[0]){
-          cloudFpSet.add(fp);
-          syncedCount++;
-        }
-      }catch(e){
-        noteSyncErr(e);
-        remaining.push(item);
-      }
-    }
-    setPendingQueue(remaining);
+  // 1. 离线新增：云端已有的直接清掉；其余一次请求批量上传（比逐条上传快得多）
+  const toSend = [];
+  for(const item of getPendingQueue()){
+    if(__inflightTemp.has(item.id)) continue;
+    if(cloudFpSet.has(getRecordFingerprint(item))) doneTempIds.add(item.id);   // 上次其实已写入云端，只是响应超时
+    else toSend.push(item);
   }
-
-  // 2. 再同步离线编辑与删除操作队列
-  const ops = getPendingOps();
-  if(ops.length){
-    const remainingOps = [];
-    for(const op of ops){
-      try{
-        if(op.type === 'update' && op.id){
-          await sbRequest(`${TABLE_RECORDS}?id=eq.${op.id}`, {
-            method: 'PATCH',
-            body: JSON.stringify(mapToCloud(op.data)),
-            timeoutMs: 12000,
-            retries: 1
-          });
-          syncedCount++;
-        } else if(op.type === 'delete' && op.id){
-          await sbRequest(`${TABLE_RECORDS}?id=eq.${op.id}`, {
-            method: 'DELETE',
-            timeoutMs: 12000,
-            retries: 1
-          });
-          syncedCount++;
-        } else if(op.type === 'audit' && op.entry){
-          await sbRequest(TABLE_LOGS, {
-            method: 'POST',
-            body: JSON.stringify(op.entry),
-            timeoutMs: 8000,
-            retries: 0
-          });
+  if(toSend.length){
+    const okMap = new Map();
+    const snaps = new Map(toSend.map(i => [i.id, JSON.stringify(mapToCloud(i))]));
+    const post = items => sbRequest(`${TABLE_RECORDS}?select=${LIST_COLUMNS}`, { method: 'POST', body: JSON.stringify(items.map(i => mapToCloud(i))), timeoutMs: 30000, retries: 0 });
+    try{
+      const rows = await post(toSend);
+      if(Array.isArray(rows) && rows.length === toSend.length) rows.forEach((row, i) => okMap.set(toSend[i].id, row));
+    }catch(e){
+      noteSyncErr(e);
+      if(e && e.httpStatus){
+        // 其中有记录被云端拒绝：改为逐条上传，互不影响
+        for(const item of toSend){
+          try{ const rows = await post([item]); if(rows && rows[0]) okMap.set(item.id, rows[0]); }
+          catch(err){ noteSyncErr(err); }
         }
-      }catch(e){
-        noteSyncErr(e);
-        remainingOps.push(op);
       }
+      // 超时/断网：不重发，留在队列里；下次同步会先核对云端是否已写入，避免重复
     }
-    setPendingOps(remainingOps);
+    for(const item of toSend){
+      const row = okMap.get(item.id);
+      if(!row) continue;
+      if(Array.isArray(item.images) && item.images.length) recordImagesCache.set(row.id, item.images);
+      __reconcileAfterUpload(item.id, snaps.get(item.id), row.id);
+      insertedRows.push(row);
+      doneTempIds.add(item.id);
+      syncedCount++;
+      __markAdded(mapFromCloud(row));
+    }
   }
+  if(doneTempIds.size) setPendingQueue(getPendingQueue().filter(i => !doneTempIds.has(i.id)));
 
-  return syncedCount;
+  // 2. 离线期间的编辑 / 删除 / 操作日志
+  for(const op of getPendingOps()){
+    try{
+      if(op.type === 'update' && op.id){
+        await sbRequest(`${TABLE_RECORDS}?id=eq.${op.id}`, { method: 'PATCH', body: JSON.stringify(mapToCloud(op.data, true)), prefer: 'return=minimal', timeoutMs: 20000, retries: 0 });
+        __markEdited({ ...op.data, id: op.id });
+        syncedCount++; doneOpKeys.add(opKey(op));
+      } else if(op.type === 'delete' && op.id){
+        await sbRequest(`${TABLE_RECORDS}?id=eq.${op.id}`, { method: 'DELETE', prefer: 'return=minimal', timeoutMs: 20000, retries: 0 });
+        __markRemoved(op.id);
+        syncedCount++; doneOpKeys.add(opKey(op));
+      } else if(op.type === 'audit' && op.entry){
+        await sbRequest(TABLE_LOGS, { method: 'POST', body: JSON.stringify(op.entry), prefer: 'return=minimal', timeoutMs: 15000, retries: 0 });
+        doneOpKeys.add(opKey(op));
+      }
+    }catch(e){
+      noteSyncErr(e);
+    }
+  }
+  if(doneOpKeys.size) setPendingOps(getPendingOps().filter(o => !doneOpKeys.has(opKey(o))));
+
+  return { syncedCount, insertedRows };
 }
 
-async function fetchAllRecords(){
+// 同一时间只允许一次完整同步，其余调用直接等待同一个结果（云端慢时避免请求越堆越多）
+let __fetchInFlight = null;
+function fetchAllRecords(){
+  if(__fetchInFlight) return __fetchInFlight;
+  __fetchInFlight = __fetchAllRecordsImpl().finally(() => { __fetchInFlight = null; });
+  return __fetchInFlight;
+}
+async function __fetchAllRecordsImpl(){
+  const startedAt = Date.now();
   try{
-    const rows=await sbRequest(`${TABLE_RECORDS}?select=${LIST_COLUMNS}&order=raw_timestamp.desc`,{timeoutMs:10000,retries:1});
-    let cloudList=deduplicateRecordsList((rows||[]).map(mapFromCloud)).filter(r => !isRecentlyDeleted(r.id));
-    // 如果有本地离线期间未同步的数据（新增/编辑/删除），立即自动补传到云端
-    const syncedCount = await flushPendingQueueToCloud(cloudList);
-    if(syncedCount > 0){
-      const rows2=await sbRequest(`${TABLE_RECORDS}?select=${LIST_COLUMNS}&order=raw_timestamp.desc`,{timeoutMs:10000,retries:1});
-      cloudList=deduplicateRecordsList((rows2||[]).map(mapFromCloud)).filter(r => !isRecentlyDeleted(r.id));
-      showToast(`云端已连接！已自动将离线期间的 ${syncedCount} 项登记/修改同步至云端`, 'success');
+    const rows=await sbRequest(`${TABLE_RECORDS}?select=${LIST_COLUMNS}&order=raw_timestamp.desc`,{timeoutMs:25000,retries:1});
+    let cloudList=deduplicateRecordsList((rows||[]).map(mapFromCloud));
+    // 有离线期间未同步的数据（新增/编辑/删除）时，立即批量补传到云端；补传结果直接并入，不再重新下载整张表
+    const flushed = await flushPendingQueueToCloud(cloudList);
+    if(flushed.syncedCount > 0){
+      cloudList = deduplicateRecordsList([...flushed.insertedRows.map(mapFromCloud), ...cloudList]).sort((a,b)=>(b.rawTimestamp||0)-(a.rawTimestamp||0));
+      showToast(`云端已连接！已自动将离线期间的 ${flushed.syncedCount} 项登记/修改同步至云端`, 'success');
     }
+    cloudList = __applyOverlay(cloudList, startedAt);
     const stillPending = getPendingQueue();
     const stillOps = getPendingOps().filter(o => o.type !== 'audit');
     allRecords = applyPendingOpsToList(deduplicateRecordsList([...stillPending, ...cloudList]));
-    isCloudOnline = true;
+    isCloudOnline = true; window.__cloudChecked = true;
     persistAllRecordsCache();
     const pendingTotal = stillPending.length + stillOps.length;
     const pendingTag = pendingTotal ? ` · ${pendingTotal}条待传` : '';
@@ -2083,12 +2152,13 @@ async function fetchAllRecords(){
     updateFormDatalists();
   }catch(e){
     console.warn('未连接到云端，已自动切换至离线本地模式:', e);
-    isCloudOnline = false;
+    isCloudOnline = false; window.__cloudChecked = true;
     const pending = getPendingQueue();
     const pendingOpsCount = getPendingOps().filter(o => o.type !== 'audit').length;
-    let local = [];
-    try { local = JSON.parse(localStorage.getItem('seventeen_cloud_cache_v1')||'[]'); } catch(err){}
-    allRecords = applyPendingOpsToList(deduplicateRecordsList([...pending, ...local]));
+    // 以内存里最新的数据为准（刚登记的记录都在里面），内存为空时才读本机缓存
+    let base = allRecords;
+    if(!base.length){ try { base = JSON.parse(localStorage.getItem('seventeen_cloud_cache_v1')||'[]'); } catch(err){ base = []; } }
+    allRecords = applyPendingOpsToList(deduplicateRecordsList([...pending, ...base]));
     const totalUnsynced = pending.length + pendingOpsCount;
     const pendingTip = totalUnsynced ? `（${totalUnsynced}条离线登记已安全保存，联网后立即同步）` : '';
     $('cloudSyncDot').style.background = 'var(--orange)';
@@ -2116,30 +2186,40 @@ async function fetchAllUsers(){
 }
 
 async function addRecord(rec, opts = {}){
-  const fp = getRecordFingerprint(rec);
-  // opts.ignoreId：界面已先行显示的临时记录（如“确认归还”），不能把它当作重复，否则这条记录永远上传不到云端
-  if(allRecords.some(existing => existing.id !== opts.ignoreId && getRecordFingerprint(existing) === fp)){
-    return null;
+  // 只有导入 / 恢复备份时才按指纹去重；正常登记允许“同一天、同设备、同数量”的多条记录，绝不丢弃
+  if(opts.dedupe){
+    const fp = getRecordFingerprint(rec);
+    if(allRecords.some(existing => existing.id !== opts.tempId && getRecordFingerprint(existing) === fp)) return null;
   }
+  const tempId = opts.tempId || (Date.now() + Math.floor(Math.random()*100000));
+  const localRec = { ...rec, id: tempId, _pendingSync: true, _imgLoaded: true };
+  // ① 先把完整记录（含图片、签名、序列号）写入本机“待上传队列”，再联网上传。
+  //    即使此刻断网、关闭页面、云端很慢，记录也不会丢，联网后自动补传。
+  const q = getPendingQueue();
+  if(!q.some(i => i.id === tempId)){ q.unshift(localRec); setPendingQueue(q); }
+  if(!allRecords.some(r => r.id === tempId)){ allRecords = [localRec, ...allRecords]; persistAllRecordsCache(); }
+  if(Array.isArray(rec.images) && rec.images.length) recordImagesCache.set(tempId, rec.images);
+  const snap = JSON.stringify(mapToCloud(localRec));
+  __inflightTemp.add(tempId);
   try{
-    const rows=await sbRequest(TABLE_RECORDS,{method:'POST',body:JSON.stringify(mapToCloud(rec)),timeoutMs:8000,retries:1});
-    const newId = rows&&rows[0]?rows[0].id:null;
-    if(newId && Array.isArray(rec.images) && rec.images.length) recordImagesCache.set(newId, rec.images);
+    const rows = await sbRequest(`${TABLE_RECORDS}?select=${LIST_COLUMNS}`,{method:'POST',body:JSON.stringify(mapToCloud(localRec)),timeoutMs:25000,retries:0});
+    const row = rows && rows[0];
+    if(!row) throw new Error('云端未返回新记录');
+    const newId = row.id;
+    if(Array.isArray(rec.images) && rec.images.length) recordImagesCache.set(newId, rec.images);
+    // ② 上传成功：先核对上传期间有没有被编辑/删除，再移出待上传队列，并用云端记录替换界面上的临时记录
+    __reconcileAfterUpload(tempId, snap, newId);
+    setPendingQueue(getPendingQueue().filter(i => i.id !== tempId));
+    const real = mapFromCloud(row);
+    allRecords = allRecords.map(r => r.id === tempId ? { ...real } : r);
+    __markAdded(real);
+    persistAllRecordsCache();
     return newId;
   }catch(e){
-    if(/^HTTP \d+/.test(String(e&&e.message))){ noteSyncErr(e); showToast('云端拒绝保存：'+window.__lastSyncErr+'（已先保存在本机）','error'); }
-    // 未连接到云端时：完整保存记录（包含图片、签名、序列号）至本地缓存与离线待同步队列
-    const tempId = Date.now() + Math.floor(Math.random()*100000);
-    const localRec = {...rec, id: tempId, _pendingSync: true, _imgLoaded: true};
-    if(Array.isArray(rec.images) && rec.images.length) recordImagesCache.set(tempId, rec.images);
-    const q = getPendingQueue();
-    if(!q.some(item => getRecordFingerprint(item) === fp)){
-      q.unshift(localRec);
-      setPendingQueue(q);
-    }
-    allRecords = deduplicateRecordsList([localRec, ...allRecords]);
-    persistAllRecordsCache();
-    return tempId;
+    if(e && e.httpStatus){ noteSyncErr(e); showToast('云端拒绝保存：'+window.__lastSyncErr+'（已先保存在本机，不会丢失）','error'); }
+    return tempId;   // 已在待上传队列中，联网后自动补传
+  }finally{
+    __inflightTemp.delete(tempId);
   }
 }
 
@@ -2155,32 +2235,24 @@ async function updateRecord(id,newRec){
     persistAllRecordsCache();
     return;
   }
+  // 先更新界面（报表、统计立即生效），再上传云端
+  allRecords = allRecords.map(r => Number(r.id) === numId ? { ...r, ...newRec, id: numId } : r);
+  const merged = allRecords.find(r => Number(r.id) === numId);
+  if(merged) __markEdited(merged);
+  persistAllRecordsCache();
   try{
-    await sbRequest(`${TABLE_RECORDS}?id=eq.${id}`,{method:'PATCH',body:JSON.stringify(mapToCloud(newRec)),timeoutMs:8000,retries:1});
+    await sbRequest(`${TABLE_RECORDS}?id=eq.${id}`,{method:'PATCH',body:JSON.stringify(mapToCloud(newRec, true)),prefer:'return=minimal',timeoutMs:25000,retries:0});
   }catch(e){
-    // 离线编辑已存在的云端记录：立即更新本地视图并记录到待同步操作队列
-    allRecords = allRecords.map(r => Number(r.id) === numId ? { ...r, ...newRec, id: numId, _pendingSync: true, _imgLoaded: true } : r);
+    if(e && e.httpStatus){ noteSyncErr(e); showToast('云端拒绝修改：'+window.__lastSyncErr+'（已先保存在本机，不会丢失）','error'); }
+    // 云端暂时没连上：标记为待同步，联网后自动补传
+    allRecords = allRecords.map(r => Number(r.id) === numId ? { ...r, _pendingSync: true } : r);
     persistAllRecordsCache();
-    enqueuePendingOp({ type: 'update', id: numId, data: newRec });
+    enqueuePendingOp({ type: 'update', id: numId, data: { ...newRec, id: numId } });
   }
-}
-
-const recentDeletedIds = new Map();
-function markRecentlyDeleted(id){
-  const numId = Number(id);
-  if(numId) recentDeletedIds.set(numId, Date.now() + 20000);
-}
-function isRecentlyDeleted(id){
-  const numId = Number(id);
-  const exp = recentDeletedIds.get(numId);
-  if(!exp) return false;
-  if(Date.now() > exp){ recentDeletedIds.delete(numId); return false; }
-  return true;
 }
 
 async function deleteRecord(id){
   const numId = Number(id);
-  markRecentlyDeleted(numId);
   const q = getPendingQueue();
   const qIdx = q.findIndex(item => Number(item.id) === numId);
   if(qIdx !== -1){
@@ -2188,14 +2260,16 @@ async function deleteRecord(id){
     q.splice(qIdx, 1);
     setPendingQueue(q);
     allRecords = allRecords.filter(r => Number(r.id) !== numId);
+    __markRemoved(numId);
     persistAllRecordsCache();
     return;
   }
+  allRecords = allRecords.filter(r => Number(r.id) !== numId);
+  __markRemoved(numId);
+  persistAllRecordsCache();
   try{
-    await sbRequest(`${TABLE_RECORDS}?id=eq.${id}`,{method:'DELETE',timeoutMs:8000,retries:1});
+    await sbRequest(`${TABLE_RECORDS}?id=eq.${id}`,{method:'DELETE',prefer:'return=minimal',timeoutMs:25000,retries:0});
   }catch(e){
-    allRecords = allRecords.filter(r => Number(r.id) !== numId);
-    persistAllRecordsCache();
     enqueuePendingOp({ type: 'delete', id: numId });
   }
 }
@@ -2265,6 +2339,7 @@ function renderImagePreviews() {
     container.querySelectorAll('.remove-img').forEach(btn => {
         btn.onclick = () => {
             pendingImages.splice(+btn.dataset.idx, 1);
+            window.__imagesTouched = true;
             renderImagePreviews();
         };
     });
@@ -2275,6 +2350,8 @@ function escapeHtml(s){if(!s)return '';return String(s).replace(/[&<>"']/g,m=>({
 function parseDateInput(str){if(!str||!str.trim())return null;str=str.trim();let m=str.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})$/);if(m){const y=+m[1],mo=+m[2],d=+m[3];if(mo>=1&&mo<=12&&d>=1&&d<=31)return new Date(y,mo-1,d);}m=str.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);if(m){const y=+m[1],mo=+m[2],d=+m[3];if(mo>=1&&mo<=12&&d>=1&&d<=31)return new Date(y,mo-1,d);}return null;}
 function formatDate(d){return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;}
 function getEffectiveDate(custom){return custom?(parseDateInput(custom)||new Date()):new Date();}
+// 记录时间戳 = 所选日期 + 当前时刻（精确到毫秒），保证每条登记唯一，同一天登记多台一模一样的设备也不会被当成重复
+function makeRecordTimestamp(custom){const b=getEffectiveDate(custom),n=new Date();return new Date(b.getFullYear(),b.getMonth(),b.getDate(),n.getHours(),n.getMinutes(),n.getSeconds(),n.getMilliseconds()).getTime();}
 function parseSerialNumbers(str){if(!str||!str.trim())return [];return str.split(/[,，、\s]+/).map(s=>s.trim()).filter(Boolean);}
 
 function getReturnedSerials(rec){const returned=new Set();allRecords.filter(r=>r.type==='return'&&r.device_name===rec.device_name&&r.rawTimestamp>(rec.rawTimestamp||0)).forEach(r=>parseSerialNumbers(r.serial_number).forEach(sn=>returned.add(sn)));return returned;}
@@ -2285,6 +2362,39 @@ function getReturnedQty(rec){return allRecords.filter(r=>r.type==='return'&&r.de
 function getRemainingSerials(rec){const orig=parseSerialNumbers(rec.serial_number);const ret=getReturnedSerials(rec);return orig.filter(sn=>!ret.has(sn));}
 function getRemainingQty(rec){const orig=parseSerialNumbers(rec.serial_number);if(orig.length>0)return getRemainingSerials(rec).length;return Math.max(0,(rec.quantity||1)-getManualReturnedQty(rec));}
 
+// 大型第三方库按需加载：先走 jsDelivr，失败/超时自动换 unpkg；加载过就直接复用
+const __LIBS = {
+  xlsx:       { test: () => window.XLSX,        urls: ['https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js','https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js'] },
+  html2pdf:   { test: () => window.html2pdf,    urls: ['https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js','https://unpkg.com/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js'] },
+  echarts:    { test: () => window.echarts,     urls: ['https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js','https://unpkg.com/echarts@5.4.3/dist/echarts.min.js'] },
+  html5qrcode:{ test: () => window.Html5Qrcode, urls: ['https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js','https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'] }
+};
+function ensureLib(key){
+  const lib = __LIBS[key];
+  if(!lib) return Promise.reject(new Error('未知组件：'+key));
+  if(lib.test()) return Promise.resolve();
+  if(lib.promise) return lib.promise;
+  lib.promise = new Promise((resolve, reject) => {
+    let i = 0;
+    const tryNext = () => {
+      if(i >= lib.urls.length){ lib.promise = null; reject(new Error('组件加载失败：'+key)); return; }
+      const s = document.createElement('script');
+      s.src = lib.urls[i++]; s.async = true;
+      const timer = setTimeout(() => { s.onload = s.onerror = null; s.remove(); tryNext(); }, 15000);
+      s.onload = () => { clearTimeout(timer); lib.test() ? resolve() : tryNext(); };
+      s.onerror = () => { clearTimeout(timer); s.remove(); tryNext(); };
+      document.head.appendChild(s);
+    };
+    tryNext();
+  });
+  return lib.promise;
+}
+async function needLib(key){
+  if(__LIBS[key].test()) return true;
+  showToast('正在加载组件，请稍候…','info');
+  try{ await ensureLib(key); return true; }
+  catch(e){ showToast('组件加载失败，请检查网络后重试','error'); return false; }
+}
 function showToast(msg,type='success'){
     const colors={success:'#0071e3',error:'#ff3b30',warn:'#ff9500',info:'#af52de'};
     const t=document.createElement('div');
@@ -2619,7 +2729,8 @@ function renderInventoryModal() {
     }
 }
 
-function exportInventoryExcel() {
+async function exportInventoryExcel() {
+    if(!await needLib('xlsx')) return;
     const list = computeInventoryData().map(i => ({
         '设备名称': i.device_name, '设备型号': i.device_model, '累计入库': i.inQty,
         '累计出库': i.outQty, '借出未还': i.unLend, '借用未还': i.unBorrow,
@@ -2640,6 +2751,7 @@ function importExcelBatch() {
     inp.onchange = async e => {
         const file = e.target.files[0]; if(!file) return;
         try {
+            if(!await needLib('xlsx')) return;
             const buf = await file.arrayBuffer();
             const wb = XLSX.read(buf, { type: 'array' });
             const ws = wb.Sheets[wb.SheetNames[0]];
@@ -2682,7 +2794,7 @@ function importExcelBatch() {
             showToast('正在批量写入云端，请稍候...', 'info');
             let success = 0;
             for(const rec of validRecs) {
-                try { await addRecord(rec); success++; } catch(err) {}
+                try { await addRecord(rec, { dedupe: true }); success++; } catch(err) {}
             }
             await logAudit('create', `Excel批量导入 ${success} 条记录`);
             showToast(`成功导入 ${success} 条记录！`);
@@ -2876,9 +2988,9 @@ window.__completeRepair = async (id) => {
             expectedReturnTimestamp: null,
             images: []
         });
-        await logAudit('return', `维修完成回库：${r.device_name} x${rem}`);
+        logAudit('return', `维修完成回库：${r.device_name} x${rem}`);
         showToast('已确认修好并恢复可用库存！');
-        await refreshAll();
+        renderAllViews();
     } catch(e) { showToast('操作失败', 'error'); }
 };
 
@@ -3322,7 +3434,9 @@ function startQrScanner() {
     modal.classList.add('active');
     if(window.lucide) lucide.createIcons();
     if(typeof Html5Qrcode === 'undefined') {
-        box.innerHTML = '<div style="color:#fff;padding:32px;line-height:1.6;">扫码组件加载中，可点击左下角「相册选码识别」或使用微信扫一扫</div>';
+        box.innerHTML = '<div style="color:#fff;padding:32px;line-height:1.6;">扫码组件加载中，请稍候…（也可点击左下角「相册选码识别」或使用微信扫一扫）</div>';
+        ensureLib('html5qrcode').then(() => { if(modal.classList.contains('active')) startQrScanner(); })
+          .catch(() => { box.innerHTML = '<div style="color:#fff;padding:32px;line-height:1.6;">扫码组件加载失败，请检查网络，或点击左下角「相册选码识别」/使用微信扫一扫</div>'; });
         return;
     }
     try {
@@ -3540,7 +3654,7 @@ window.__zoomImg=function(src){$('imageViewerContent').innerHTML=`<img class="im
 
 // ================= 表单与操作 =================
 function clearForm(){
-    editingRecordId=null;pendingImages=[];renderImagePreviews();
+    editingRecordId=null;pendingImages=[];window.__imagesTouched=false;renderImagePreviews();
     $('recordForm').reset(); if(window.__refreshCustomSelects) window.__refreshCustomSelects();$('quantity').value=1;$('recordDate').value=formatDate(new Date());
     const defOp = localStorage.getItem('seventeen_defaultOperator');
     if(defOp) $('operator').value = defOp;
@@ -3564,7 +3678,7 @@ async function handleSubmit(e){
         counterparty:$('counterparty').value.trim(),
         remarks:$('remarks').value.trim(),
         dateStr:formatDate(getEffectiveDate($('recordDate').value)),
-        rawTimestamp:getEffectiveDate($('recordDate').value).getTime(),
+        rawTimestamp:makeRecordTimestamp($('recordDate').value),
         expectedReturnDate:$('expectedReturnDate').value,
         expectedReturnTimestamp:$('expectedReturnDate').value ? getEffectiveDate($('expectedReturnDate').value).getTime() : null,
         images:[...pendingImages]
@@ -3580,41 +3694,39 @@ async function handleSubmit(e){
     try{
         const wasEditing = !!editingRecordId;
         const targetEditId = editingRecordId;
-        const tempId = wasEditing ? null : (Date.now() + Math.floor(Math.random() * 10000));
+        const tempId = Date.now() + Math.floor(Math.random() * 10000);
         if(wasEditing){
-            allRecords = allRecords.map(r => r.id === targetEditId ? { ...r, ...data, id: targetEditId, _pendingSync: true } : r);
+            const old = allRecords.find(r => r.id === targetEditId);
+            if(old && old.rawTimestamp && old.dateStr === data.dateStr) data.rawTimestamp = old.rawTimestamp;   // 日期没改就保持原时间戳
+            data._imagesTouched = !!window.__imagesTouched;
+            allRecords = allRecords.map(r => r.id === targetEditId ? { ...r, ...data, id: targetEditId } : r);
         }else{
             allRecords = [{ ...data, id: tempId, _pendingSync: true }, ...allRecords];
         }
         persistAllRecordsCache();
         clearForm();
-        rebuildOverdueCache();
-        renderOverdueBanner();
-        renderStats();
-        renderTable(); if(window.lucide) lucide.createIcons();
+        renderAllViews();
         showToast(wasEditing ? '更新成功（云端同步中）' : '保存成功（云端同步中）', 'success');
 
         (async () => {
             try {
                 if(wasEditing){
                     await updateRecord(targetEditId, data);
-                    await logAudit('update', `更新记录：${data.device_name}`);
+                    logAudit('update', `更新记录：${data.device_name}`);
                 }else{
-                    await addRecord(data, { ignoreId: tempId });
-                    await logAudit('create', `新增记录：${data.device_name}`);
+                    // 记录会先写入本机待上传队列再上传：云端慢、断网、中途关页面都不会丢
+                    await addRecord(data, { tempId });
+                    logAudit('create', `新增记录：${data.device_name}`);
                 }
-                await refreshAll(true);
             } catch (syncErr) {
                 console.warn('后台同步稍后重试:', syncErr);
             }
+            renderAllViews();
         })();
     }catch(err){ 
         console.error(err);
         clearForm();
-        rebuildOverdueCache();
-        renderOverdueBanner();
-        renderStats();
-        renderTable(); if(window.lucide) lucide.createIcons();
+        renderAllViews();
         showToast('内容已安全保存至本地，联网后自动同步云端','info'); 
     } finally {
         btn.disabled = false;
@@ -3632,7 +3744,7 @@ async function editRec(id){
     $('expectedReturnDate').value=r.expectedReturnDate||'';$('remarks').value=r.remarks||'';
     $('recordDate').value=r.dateStr||'';
     const imgs=await fetchRecordImagesOnDemand(id);
-    pendingImages=[...imgs];renderImagePreviews();
+    pendingImages=[...imgs];window.__imagesTouched=false;renderImagePreviews();
     $('formTitle').innerHTML='<i data-lucide="pencil" class="ui-icon" style="width:18px;height:18px;color:var(--accent);"></i> 编辑记录';$('submitFormBtn').innerHTML='<i data-lucide="check-circle-2" class="ui-icon"></i> 保存修改'; if(window.lucide) lucide.createIcons();
     switchPage('dashboardPage');
     window.scrollTo({top: 0, behavior: 'smooth'});
@@ -3645,7 +3757,7 @@ async function delRec(id){
     try{
         await deleteRecord(id);
         await logAudit('delete', `删除记录：${r.device_name}`);
-        showToast('记录已删除');await refreshAll();showUndo(r);
+        showToast('记录已删除');renderAllViews();showUndo(r);
     }catch(e){ showToast('删除失败','error'); }
 }
 
@@ -3722,8 +3834,8 @@ async function confirmReturn(){
 
     (async()=>{
         try{
-            // 先保证“归还记录”写入云端，再处理原借出/借用记录，避免只改了原记录、归还记录却丢失
-            await addRecord(data,{ignoreId:tempId});
+            // 先保证“归还记录”写入本机待上传队列并上传，再处理原借出/借用记录
+            await addRecord(data,{tempId});
             const tasks=[];
             if(remAfter<=0){
                 tasks.push(deleteRecord(r.id));
@@ -3736,10 +3848,13 @@ async function confirmReturn(){
             }
             tasks.push(logAudit('return',`归还：${r.device_name} x${qty}（使用${usedDays}天）`));
             await Promise.all(tasks);
-            await refreshAll(true);
-            // 云端有时会“假成功”（没有删除权限却不报错）：发现原记录还在，就明确提示，而不是悄悄停留在借出
-            if(remAfter<=0 && isCloudOnline && allRecords.some(x=>String(x.id)===String(r.id))){
-                showToast('云端没有删除原借出/借用记录，请检查 Supabase 的 DELETE（删除）权限','warn');
+            renderAllViews();
+            // 云端有时会“假成功”（没有删除权限却不报错）：核对一下原记录是否真的删掉了，没删掉就明确提示
+            if(remAfter<=0 && isCloudOnline && Number(r.id)<1e12){
+                try{
+                    const chk=await sbRequest(`${TABLE_RECORDS}?id=eq.${r.id}&select=id`,{timeoutMs:15000,retries:0});
+                    if(chk&&chk.length) showToast('云端没有删除原借出/借用记录，请检查 Supabase 的 DELETE（删除）权限','warn');
+                }catch(e){}
             }
         }catch(e){
             console.warn('后台归还同步异常，已进入离线补传队列:',e);
@@ -3930,7 +4045,8 @@ function renderAuditLogs(){
 }
 
 // ================= 导出与打印功能 (含完整 PDF 导出) =================
-function exportExcel(){
+async function exportExcel(){
+    if(!await needLib('xlsx')) return;
     const data=getFiltered().map(r=>({'日期':r.dateStr,'类型':typeLabels[r.type],'设备名称':r.device_name,'型号':r.device_model||'','序列号':r.serial_number||'','数量':r.quantity||1,'经手人':r.operator,'对方单位':r.counterparty||'','预计归还':r.expectedReturnDate||'','备注':r.remarks||''}));
     const ws=XLSX.utils.json_to_sheet(data);
     const wb=XLSX.utils.book_new();
@@ -3998,6 +4114,7 @@ async function exportPdf(){
         pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
     };
     try {
+        await ensureLib('html2pdf');
         await html2pdf().set(opt).from(sheet).save();
         logAudit('backup','导出 PDF 报表');
         showToast('PDF 报表已成功导出');
@@ -4117,7 +4234,7 @@ function restoreBackup(){
   };
   inp.click();
 }
-async function emergencyExport(){showToast('正在打包全量数据...','info');let rows=allRecords;try{const full=await sbRequest(`${TABLE_RECORDS}?select=*&order=raw_timestamp.desc`,{timeoutMs:15000});if(full)rows=full.map(mapFromCloud);}catch(e){}const data=rows.map(r=>({日期:r.dateStr,类型:typeLabels[r.type],设备名称:r.device_name,型号:r.device_model||'',序列号:r.serial_number||'',数量:r.quantity||1,经手人:r.operator,对方单位:r.counterparty||'',预计归还:r.expectedReturnDate||'',备注:r.remarks||'',图片数量:(r.images||[]).length}));const ws=XLSX.utils.json_to_sheet(data);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'紧急导出');XLSX.writeFile(wb,`SEVENTEEN_紧急导出_${new Date().toISOString().slice(0,10)}.xlsx`);showToast('紧急导出完成');}
+async function emergencyExport(){showToast('正在打包全量数据...','info');let rows=allRecords;try{const full=await sbRequest(`${TABLE_RECORDS}?select=*&order=raw_timestamp.desc`,{timeoutMs:15000});if(full)rows=full.map(mapFromCloud);}catch(e){}const data=rows.map(r=>({日期:r.dateStr,类型:typeLabels[r.type],设备名称:r.device_name,型号:r.device_model||'',序列号:r.serial_number||'',数量:r.quantity||1,经手人:r.operator,对方单位:r.counterparty||'',预计归还:r.expectedReturnDate||'',备注:r.remarks||'',图片数量:(r.images||[]).length}));if(!await needLib('xlsx'))return;const ws=XLSX.utils.json_to_sheet(data);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'紧急导出');XLSX.writeFile(wb,`SEVENTEEN_紧急导出_${new Date().toISOString().slice(0,10)}.xlsx`);showToast('紧急导出完成');}
 
 function getPrintHeaderHtml(reportName) {
     const brandTitle = localStorage.getItem('seventeen_brandTitle') || 'SEVENTEEN';
@@ -4532,8 +4649,26 @@ async function verifyCloudSession() {
     }
 }
 
+function updateSyncBadge(){
+    if(!window.__cloudChecked) return;   // 第一次连接云端前保持“本地缓存”的提示
+    const pendingTotal = getPendingQueue().length + getPendingOps().filter(o => o.type !== 'audit').length;
+    const lab = $('headerSyncLabel'); if(!lab) return;
+    if(isCloudOnline) lab.innerText = `云端在线 (${allRecords.length}条${pendingTotal ? ` · ${pendingTotal}条待传` : ''})`;
+    else lab.innerText = pendingTotal ? `离线模式 (${allRecords.length}条 · ${pendingTotal}待同步)` : `离线模式 (${allRecords.length}条)`;
+}
+// 数据有任何变化后，把所有用到数据的界面一起刷新（登记表下方的表格、统计卡片、超期提醒、报表、Excel 视图）
+function renderAllViews(){
+    rebuildOverdueCache();
+    renderOverdueBanner();
+    renderStats();
+    renderTable(); if(window.lucide) lucide.createIcons();
+    updateFormDatalists();
+    updateSyncBadge();
+    try{ const rm = $('reportModal'); if(rm && rm.classList.contains('active')) renderReport(); }catch(e){ console.warn('报表刷新失败', e); }
+    try{ const em = $('excelModal'); if(em && em.classList.contains('active')) updateExcelView(); }catch(e){ console.warn('Excel 视图刷新失败', e); }
+}
 function __recordsSignature(){
-    return new Date().toDateString()+'|'+isCloudOnline+'|'+allRecords.length+'|'+allRecords.map(r=>[r.id,r.type,r.device_name,r.quantity,r.serial_number||'',r.counterparty||'',r.rawTimestamp||'',(r.remarks||'').length].join(',')).join(';');
+    return new Date().toDateString()+'|'+isCloudOnline+'|'+getPendingQueue().length+'|'+allRecords.length+'|'+allRecords.map(r=>[r.id,r.type,r.device_name,r.quantity,r.serial_number||'',r.counterparty||'',r.rawTimestamp||'',(r.remarks||'').length].join(',')).join(';');
 }
 async function refreshAll(silent = false, onlyIfChanged = false){
     if(!silent){
@@ -4544,10 +4679,7 @@ async function refreshAll(silent = false, onlyIfChanged = false){
     await fetchAllRecords();
     // 定时自动同步时：数据没有变化就不重绘表格，避免每隔几秒卡一下
     if(onlyIfChanged && sigBefore === __recordsSignature()) return;
-    rebuildOverdueCache();
-    renderOverdueBanner();
-    renderStats();
-    renderTable(); if(window.lucide) lucide.createIcons();
+    renderAllViews();
     if(!silent && can.manageUsers()) fetchAllUsers().catch(()=>{});
 }
 
@@ -4972,6 +5104,7 @@ function initCustomSelects() {
     document.addEventListener('scroll', e => {
         if (!menu.contains(e.target)) closeMenu();
     }, {capture:true, passive:true});
+    window.addEventListener('resize', closeMenu);
 }
 
 initCustomAutocomplete();
@@ -4998,8 +5131,9 @@ $('scanQrBtn').addEventListener('click', startQrScanner);
 if($('qrFileInput')) {
     $('qrFileInput').addEventListener('change', async e => {
         const file = e.target.files[0];
-        if(!file || typeof Html5Qrcode === 'undefined') return;
+        if(!file) return;
         try {
+            if(!await needLib('html5qrcode')) return;
             const fileScanner = new Html5Qrcode("qrReaderBox");
             const decoded = await fileScanner.scanFile(file, true);
             try { fileScanner.clear(); } catch(err) {}
@@ -5121,6 +5255,10 @@ function updateExcelView(){
 
 // 报表图表渲染（补全近 30 天流转折线图与汇总清单）
 function renderReport(){
+    if(typeof echarts === 'undefined'){
+        ensureLib('echarts').then(() => renderReport()).catch(() => showToast('图表组件加载失败，请检查网络后重试','error'));
+        return;
+    }
     const typeCount={in:0,out:0,lend:0,borrow:0,return:0,repair:0};
     allRecords.forEach(r=>{if(typeCount[r.type]!==undefined)typeCount[r.type]+=r.quantity||1;});
     const pieData=Object.keys(typeCount).map(k=>({name:typeLabels[k],value:typeCount[k]}));
@@ -5155,21 +5293,6 @@ function renderReport(){
         series:[{name:'流转台数',type:'line',smooth:true,data:dailyCounts,itemStyle:{color:'#0071e3'},areaStyle:{color:'rgba(0,113,227,0.12)'}}]
     });
     chartBar.setOption({tooltip:{trigger:'axis'},grid:{left:30,right:10,top:20,bottom:30},xAxis:{type:'category',data:barData.map(d=>d.name),axisLabel:{fontSize:10}},yAxis:{type:'value',minInterval:1,axisLabel:{fontSize:9}},series:[{type:'bar',data:barData.map(d=>d.value),itemStyle:{borderRadius:[4,4,0,0],color:'#34c759'}}]});
-    requestAnimationFrame(()=>{
-        if(chartPie) chartPie.resize();
-        if(chartLine) chartLine.resize();
-        if(chartBar) chartBar.resize();
-    });
-    if(!window.__reportResizeBound){
-        window.__reportResizeBound = true;
-        window.addEventListener('resize', ()=>{
-            if($('reportModal') && $('reportModal').classList.contains('active')){
-                if(chartPie) chartPie.resize();
-                if(chartLine) chartLine.resize();
-                if(chartBar) chartBar.resize();
-            }
-        });
-    }
 
     // 渲染设备汇总清单
     const deviceMap = {};
@@ -5241,7 +5364,15 @@ async function init(){
     applyLanguage(getCurrentLang());
     clearForm(); if(window.lucide) lucide.createIcons();
 
-
+    // 每次打开页面自动弹出提醒 Message Box 绑定（中/英/缅三语同屏展示，无需切换）
+    const startupModal = $('startupWelcomeModal');
+    if (startupModal) {
+        startupModal.classList.add('active');
+        const closeStartup = () => startupModal.classList.remove('active');
+        if ($('startupModalCloseBtn')) $('startupModalCloseBtn').addEventListener('click', closeStartup);
+        if ($('startupModalConfirmBtn')) $('startupModalConfirmBtn').addEventListener('click', closeStartup);
+        startupModal.addEventListener('click', (e) => { if (e.target === startupModal) closeStartup(); });
+    }
 
     // 支持扫码直达单机序列号档案 (?sn=xxx) 或设备品类档案 (?device=xxx)
     const urlParams = new URLSearchParams(window.location.search);
@@ -5265,6 +5396,9 @@ const I18N_DICT = {
         scanQrBtn: '扫一扫查设备', resetColWidthBtn: '重置列宽',
         submitFormBtn: '保存记录', clearFormBtn: '清空表单',
         online: '在线', offline: '离线', offlineAt: (t) => `已离线 (${t} 时已离线)`,
+        startupTitle: '连接提示',
+        startupBody: '为保证数据正常上传与同步至云端，请在连接 VPN 后操作。若未连接，可能导致数据丢失或未更新。',
+        startupBtn: '确认并继续'
     },
     en: {
         navHome: 'Dashboard', navInventory: 'Inventory', navReport: 'Analytics',
@@ -5275,6 +5409,9 @@ const I18N_DICT = {
         scanQrBtn: 'Scan QR Code', resetColWidthBtn: 'Reset Columns',
         submitFormBtn: 'Save Record', clearFormBtn: 'Clear Form',
         online: 'Online', offline: 'Offline', offlineAt: (t) => `Offline (Left at ${t})`,
+        startupTitle: 'Connection Notice',
+        startupBody: 'To ensure data is properly uploaded and synced to the cloud, please connect to a VPN before proceeding. Otherwise, data may be lost or fail to update.',
+        startupBtn: 'Confirm & Continue'
     },
     my: {
         navHome: 'စက်ပစ္စည်းဇယား', navInventory: 'လက်ကျန်စာရင်း', navReport: 'စာရင်းအင်း',
@@ -5285,6 +5422,9 @@ const I18N_DICT = {
         scanQrBtn: 'QR ကုဒ်စကင်န်ဖတ်ရန်', resetColWidthBtn: 'ကော်လံပြန်ညှိမည်',
         submitFormBtn: 'မှတ်တမ်းသိမ်းမည်', clearFormBtn: 'ဖောင်ရှင်းမည်',
         online: 'အွန်လိုင်း', offline: 'အော့ဖ်လိုင်း', offlineAt: (t) => `အော့ဖ်လိုင်း (${t} တွင် ထွက်ခွာခဲ့သည်)`,
+        startupTitle: 'ချိတ်ဆက်မှု အသိပေးချက်',
+        startupBody: 'ဒေတာများ Cloud သို့ ပုံမှန်အတိုင်း အပ်လုဒ်တင်ပြီး ထပ်တူပြုနိုင်ရန် VPN ချိတ်ဆက်ပြီးမှ ဆက်လက်လုပ်ဆောင်ပါ။ မချိတ်ဆက်ထားပါက ဒေတာပျောက်ဆုံးခြင်း သို့မဟုတ် အပ်ဒိတ်မဖြစ်ခြင်းများ ရှိနိုင်ပါသည်။',
+        startupBtn: 'အတည်ပြုပြီး ဆက်လက်လုပ်ဆောင်မည်'
     }
 };
 
@@ -5320,6 +5460,7 @@ function applyLanguage(lang) {
         }
     });
 
+    if(typeof window.__syncStartupNoticeLang === 'function') window.__syncStartupNoticeLang(lang);
     if(can.manageUsers()) renderUserTable();
     if(window.__i18nApply) window.__i18nApply(lang);
     if(window.lucide) lucide.createIcons();
@@ -5475,7 +5616,7 @@ function showUndo(r){
   b.style.cssText='border:none;background:#fff;color:#2b3bd4;font-weight:700;border-radius:999px;padding:6px 14px;cursor:pointer;';
   const t=setTimeout(()=>bar.remove(),8000);
   b.onclick=async()=>{clearTimeout(t);bar.remove();
-    try{const {id,created_at,...rest}=r;await addRecord(rest);await logAudit('restore',`撤销删除：${r.device_name}`);showToast('已恢复记录');await refreshAll();}
+    try{const {id,created_at,...rest}=r;await addRecord(rest);logAudit('restore',`撤销删除：${r.device_name}`);showToast('已恢复记录');renderAllViews();}
     catch(e){showToast('恢复失败，请重新登记','error');}};
   bar.appendChild(b);document.body.appendChild(bar);
 }
@@ -5588,7 +5729,37 @@ else init();
 
 
 
-
+<!-- 每次打开页面自动弹出的连接提示 Message Box（中/英/缅三语同屏展示） -->
+<div id="startupWelcomeModal" class="modal-overlay active" style="z-index: 99999;">
+<div class="common-modal modal-info" style="width:520px;max-width:94vw;">
+<div class="modal-head">
+  <h3 style="display:flex;align-items:center;gap:8px;font-size:16px;line-height:1.4;">
+    <i data-lucide="wifi" class="ui-icon" style="width:20px;height:20px;color:#fff;flex-shrink:0;"></i>
+    <span>连接提示 · Connection Notice · ချိတ်ဆက်မှု အသိပေးချက်</span>
+  </h3>
+  <button type="button" id="startupModalCloseBtn" aria-label="关闭">×</button>
+</div>
+<div class="modal-body" style="display:flex;flex-direction:column;gap:12px;padding:20px 22px;">
+  <div style="background:var(--accent-soft);border-left:4px solid var(--accent);padding:12px 15px;border-radius:0 10px 10px 0;color:var(--text-0);font-size:14px;line-height:1.65;">
+    <div style="font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.5px;margin-bottom:4px;">中文</div>
+    为保证数据正常上传与同步至云端，请在连接 VPN 后操作。若未连接，可能导致数据丢失或未更新。
+  </div>
+  <div style="background:var(--accent-soft);border-left:4px solid var(--accent);padding:12px 15px;border-radius:0 10px 10px 0;color:var(--text-0);font-size:13.5px;line-height:1.6;">
+    <div style="font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.5px;margin-bottom:4px;">ENGLISH</div>
+    To ensure data is properly uploaded and synced to the cloud, please connect to a VPN before proceeding. Otherwise, data may be lost or fail to update.
+  </div>
+  <div style="background:var(--accent-soft);border-left:4px solid var(--accent);padding:12px 15px;border-radius:0 10px 10px 0;color:var(--text-0);font-size:13.5px;line-height:1.8;">
+    <div style="font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.5px;margin-bottom:4px;">မြန်မာဘာသာ</div>
+    ဒေတာများ Cloud သို့ ပုံမှန်အတိုင်း အပ်လုဒ်တင်ပြီး ထပ်တူပြုနိုင်ရန် VPN ချိတ်ဆက်ပြီးမှ ဆက်လက်လုပ်ဆောင်ပါ။ မချိတ်ဆက်ထားပါက ဒေတာပျောက်ဆုံးခြင်း သို့မဟုတ် အပ်ဒိတ်မဖြစ်ခြင်းများ ရှိနိုင်ပါသည်။
+  </div>
+</div>
+<div class="modal-footer" style="justify-content:center;padding:0 22px 20px;">
+  <button type="button" class="btn-modal-primary" id="startupModalConfirmBtn" style="width:100%;padding:12px 20px;font-size:13.5px;line-height:1.4;">
+    确认并继续 · Confirm &amp; Continue · အတည်ပြုပြီး ဆက်လက်လုပ်ဆောင်မည်
+  </button>
+</div>
+</div>
+</div>
 
 </body>
 </html>
